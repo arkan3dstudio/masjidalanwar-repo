@@ -1,0 +1,22 @@
+# Konteks build "app" (image produksi). Stage `source` di Dockerfile juga
+# membersihkan ulang, ini hanya mempercepat transfer konteks.
+.git
+.env
+.env.*
+!.env.example
+vendor
+node_modules
+public/hot
+public/build
+public/uploads
+storage/logs/*
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+database/*.sqlite*
+docker/.env
+docker/secrets
+docker/backups
+docker/reports
+.claude
+.vscode

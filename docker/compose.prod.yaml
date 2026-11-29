@@ -1,0 +1,67 @@
+# Overlay production (VPS): kode + aset di-bake ke image, tanpa bind mount dan tanpa Vite.
+# PHP read-only; hanya storage/ dan public/uploads yang berupa volume.
+# Nginx tetap di 127.0.0.1: pasang reverse proxy / Cloudflare Tunnel untuk HTTPS.
+
+x-prod-app: &prod-app
+  # Laravel configuration for production (APP_KEY, DB_*, MAIL_*, ...).
+  # The image never contains a .env file. Create it from the project's
+  # .env.example: see docs/DEPLOYMENT.md. Keep it chmod 600.
+  env_file:
+    - path: ${APP_ENV_FILE:-./secrets/app.env}
+      required: true
+  volumes:
+    - app-storage:/var/www/html/storage
+    - public-uploads:/var/www/html/public/uploads
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+    # Laravel writes config/route/package caches here at startup.
+    - /var/www/html/bootstrap/cache:size=16m,uid=${HOST_UID:-1000},gid=${HOST_GID:-1000},mode=0755
+  environment:
+    XDEBUG_MODE: "off"
+    A3DS_OPTIMIZE: "true"
+
+services:
+  app:
+    <<: *prod-app
+    build:
+      target: prod
+      additional_contexts:
+        app: ..
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 768M
+
+  queue:
+    <<: *prod-app
+
+  scheduler:
+    <<: *prod-app
+
+  nginx:
+    image: ${APP_IMAGE:-masjidalanwar/php}:web
+    build:
+      context: .
+      dockerfile: php/Dockerfile
+      target: web
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.5}
+        COMPOSER_VERSION: ${COMPOSER_VERSION:-2.11}
+        NODE_VERSION: ${NODE_VERSION:-24}
+        HOST_UID: ${HOST_UID:-1000}
+        HOST_GID: ${HOST_GID:-1000}
+      additional_contexts:
+        app: ..
+    volumes:
+      - type: volume
+        source: app-storage
+        target: /var/www/html/storage/app/public
+        read_only: true
+        volume:
+          subpath: app/public
+      - public-uploads:/var/www/html/public/uploads:ro
+
+volumes:
+  app-storage:
+  public-uploads:

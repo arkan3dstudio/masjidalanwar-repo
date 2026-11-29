@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\Peran;
+use Database\Factories\UserFactory;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+#[Fillable(['name', 'email', 'password', 'role'])]
+#[Hidden(['password', 'remember_token'])]
+class User extends Authenticatable implements FilamentUser
+{
+    /** @use HasFactory<UserFactory> */
+    use HasFactory, Notifiable;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'email_verified_at' => 'datetime',
+            'password' => 'hashed',
+            'role' => Peran::class,
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        // Akun pertama yang dibuat otomatis menjadi admin.
+        static::creating(function (User $user): void {
+            if (static::query()->doesntExist()) {
+                $user->role = Peran::Admin;
+            }
+        });
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === Peran::Admin;
+    }
+
+    /**
+     * Semua akun pengurus boleh masuk admin; akun baru hanya bisa dibuat oleh admin.
+     */
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return true;
+    }
+}

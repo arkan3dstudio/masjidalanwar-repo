@@ -1,0 +1,141 @@
+# Overlay development: kode proyek (..) di-bind-mount sehingga edit langsung terlihat.
+
+
+x-app-dev-volumes: &app-dev-volumes
+  volumes:
+    - ..:/var/www/html
+    - composer-cache:/home/app/.composer
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  app:
+    <<: *app-dev-volumes
+
+  queue:
+    <<: *app-dev-volumes
+
+  scheduler:
+    <<: *app-dev-volumes
+
+  nginx:
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ../public:/var/www/html/public:ro
+
+  # Vite dev server with HMR (core service in development).
+  node:
+    image: node:${NODE_VERSION:-24}-alpine
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    working_dir: /var/www/html
+    command: ["sh", "/opt/a3ds/dev.sh"]
+    environment:
+      LARAVEL_SAIL: "1"
+      VITE_PORT: "5173"
+      npm_config_cache: /tmp/.npm
+      npm_config_update_notifier: "false"
+    volumes:
+      - ..:/var/www/html
+      - ./node/dev.sh:/opt/a3ds/dev.sh:ro
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${VITE_PORT:-5173}:5173"
+    read_only: true
+    tmpfs:
+      - /tmp:size=384m,mode=1777
+    networks:
+      - frontend
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5173/@vite/client || [ ! -f package.json ]"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
+    restart: "no"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 768M
+    <<: [*hardening, *logging]
+
+  # ------------------------------------------------------ optional (dev)
+  phpmyadmin:
+    image: phpmyadmin:${PHPMYADMIN_VERSION:-5.2}
+    profiles: ["pma"]
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: "3306"
+      UPLOAD_LIMIT: 64M
+      HIDE_PHP_VERSION: "true"
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${PMA_PORT:-8081}:80"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
+      - DAC_OVERRIDE
+    networks:
+      - frontend
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: "no"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 192M
+    <<: [*hardening, *logging]
+
+  mailpit:
+    image: axllent/mailpit:${MAILPIT_VERSION:-v1.34}
+    profiles: ["mail"]
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      MP_MAX_MESSAGES: "500"
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${MAILPIT_PORT:-8025}:8025"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    networks:
+      - frontend
+      - backend
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: "no"
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 64M
+    <<: [*hardening, *logging]
+
+volumes:
+  composer-cache:

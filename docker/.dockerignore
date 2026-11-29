@@ -1,0 +1,5 @@
+# Konteks build image = folder docker/. Jangan kirim secret/backup ke builder.
+.env
+secrets
+backups
+reports

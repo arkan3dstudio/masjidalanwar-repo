@@ -1,0 +1,234 @@
+# Masjid Al-Anwar — base Compose file (dev dan prod), diturunkan dari A3DS Laravel Stack.
+# Jalankan dari folder docker/ (atau lewat `make` di root proyek).
+# Overlay dipilih lewat COMPOSE_FILE di docker/.env:
+#   dev : compose.yaml:compose.dev.yaml   (default)
+#   prod: compose.yaml:compose.prod.yaml
+# Kode Laravel = folder induk (..). Inti: nginx, app (PHP-FPM + Composer), mysql (+ node/Vite di dev).
+# Opsional (profile): redis, pma, mail, queue, scheduler. Xdebug: XDEBUG_MODE.
+
+name: ${COMPOSE_PROJECT_NAME:-masjidalanwar}
+
+x-hardening: &hardening
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+# Shared definition for app, queue and scheduler: one image, built once.
+x-app: &app
+  image: ${APP_IMAGE:-masjidalanwar/php}:${PHP_VERSION:-8.5}-${APP_TARGET:-dev}
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+  working_dir: /var/www/html
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  environment:
+    XDEBUG_MODE: ${XDEBUG_MODE:-off}
+    # Root filesystem is read-only: tools that write config (Tinker/PsySH)
+    # use the /tmp tmpfs instead of $HOME.
+    XDG_CONFIG_HOME: /tmp/.config
+    XDG_DATA_HOME: /tmp/.local/share
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  networks:
+    - backend
+    - egress
+  restart: ${RESTART_POLICY:-no}
+  <<: [*hardening, *logging]
+
+services:
+  # ------------------------------------------------------------------ core
+  app:
+    <<: *app
+    build:
+      context: .
+      dockerfile: php/Dockerfile
+      target: ${APP_TARGET:-dev}
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.5}
+        COMPOSER_VERSION: ${COMPOSER_VERSION:-2.11}
+        NODE_VERSION: ${NODE_VERSION:-24}
+        HOST_UID: ${HOST_UID:-1000}
+        HOST_GID: ${HOST_GID:-1000}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "a3ds-healthcheck"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.50"
+          memory: 512M
+
+  nginx:
+    image: nginx:${NGINX_VERSION:-1.30-alpine}
+    ports:
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:80"
+    depends_on:
+      app:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:size=32m
+      - /run:size=1m
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
+    networks:
+      - frontend
+      - backend
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/nginx-health"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: ${RESTART_POLICY:-no}
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 64M
+    <<: [*hardening, *logging]
+
+  mysql:
+    image: mysql:${MYSQL_VERSION:-8.4}
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-laravel}
+      MYSQL_USER: ${DB_USERNAME:-laravel}
+      MYSQL_PASSWORD_FILE: /run/secrets/db_password
+      MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+    secrets:
+      - db_password
+      - db_root_password
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/my.cnf:/etc/mysql/conf.d/a3ds.cnf:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /var/run/mysqld:size=1m,uid=999,gid=999,mode=0755
+      - /var/lib/mysql-files:size=1m,uid=999,gid=999,mode=0750
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
+    networks:
+      - backend
+    healthcheck:
+      # Returns 0 as soon as the real server accepts TCP (no credentials needed).
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    restart: ${RESTART_POLICY:-no}
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 640M
+    <<: [*hardening, *logging]
+
+  # ------------------------------------------------------------- optional
+  redis:
+    image: redis:${REDIS_VERSION:-8.12-alpine}
+    profiles: ["redis"]
+    user: "999:1000"
+    command:
+      - sh
+      - -c
+      - >-
+        printf 'requirepass %s\n' "$$(cat /run/secrets/redis_password)" > /tmp/redis.conf
+        && exec redis-server /tmp/redis.conf
+        --maxmemory 96mb --maxmemory-policy allkeys-lru
+        --save 300 10 --appendonly no --dir /data
+        --protected-mode yes
+    secrets:
+      - redis_password
+    volumes:
+      - redis-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=1m,mode=1777
+    networks:
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/redis_password) redis-cli ping | grep -q PONG"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    restart: ${RESTART_POLICY:-no}
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 128M
+    <<: [*hardening, *logging]
+
+  queue:
+    <<: *app
+    profiles: ["queue"]
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--max-time=3600", "--memory=128"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 256M
+
+  scheduler:
+    <<: *app
+    profiles: ["scheduler"]
+    command: ["php", "artisan", "schedule:work"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 192M
+
+networks:
+  # Published ports only (nginx, vite, phpMyAdmin UI, Mailpit UI).
+  frontend:
+    driver: bridge
+  # Internal-only: databases are unreachable from the host and the Internet.
+  backend:
+    driver: bridge
+    internal: true
+  # Outbound access for PHP (Composer, external APIs). Nothing published here.
+  egress:
+    driver: bridge
+
+volumes:
+  mysql-data:
+  redis-data:
+
+secrets:
+  db_password:
+    file: ./secrets/db_password
+  db_root_password:
+    file: ./secrets/db_root_password
+  redis_password:
+    file: ./secrets/redis_password

@@ -1,0 +1,17 @@
+{
+    "name": "Jam Digital Masjid Al-Anwar",
+    "short_name": "Jam Masjid",
+    "description": "Jadwal sholat, hitung mundur adzan & iqamah, dan informasi Masjid Al-Anwar untuk layar TV.",
+    "start_url": "/id/jam-digital",
+    "scope": "/",
+    "display": "fullscreen",
+    "orientation": "landscape",
+    "background_color": "#073b2d",
+    "theme_color": "#0a4f3c",
+    "lang": "id",
+    "icons": [
+        { "src": "/icon-jam-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+        { "src": "/icon-jam-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+        { "src": "/icon-jam-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    ]
+}
