@@ -33,6 +33,8 @@ function formatSisa(ms) {
     return jam > 0 ? `${jam}:${dua(menit)}:${dua(detik)}` : `${dua(menit)}:${dua(detik)}`;
 }
 
+import videoJagaLayar from './video-jaga-layar';
+
 export default (konfigurasi) => ({
     ...konfigurasi,
     sekarang: new Date(),
@@ -46,6 +48,8 @@ export default (konfigurasi) => ({
     audio: null,
     perluKlikSuara: false,
     sudahBeep: {},
+    faseSebelumnya: null,
+    kompresor: null,
     dimuatPada: Date.now(),
 
     init() {
@@ -73,7 +77,7 @@ export default (konfigurasi) => ({
             }, this.gantiLatar * 1000);
         }
 
-        if (this.beep) {
+        if (this.beep && this.modeLayar) {
             this.siapkanAudio();
         }
 
@@ -142,9 +146,11 @@ export default (konfigurasi) => ({
     // --- Cegah TV/komputer masuk screen saver atau mematikan layar ----------------------------
 
     /**
-     * Dua lapis: (1) Screen Wake Lock API (butuh HTTPS; diminta ulang saat halaman tampil lagi),
-     * (2) video 1×1 px tanpa suara yang terus diputar dari canvas — banyak Smart TV (mis. LG webOS)
-     * tidak menyalakan screen saver selama ada video berjalan. Keduanya tidak terlihat oleh jamaah.
+     * Tiga lapis: (1) Screen Wake Lock API (butuh HTTPS; diminta ulang saat halaman tampil lagi),
+     * (2) video MP4 asli (H.264 + audio senyap, ± 3 KB, disisipkan di JS) yang diputar berulang —
+     * Smart TV seperti LG webOS tidak menyalakan screen saver selama ada video berjalan,
+     * (3) cadangan: video dari canvas bila MP4 gagal diputar. Semuanya tidak terlihat jamaah.
+     * Bila TV memblokir autoplay, video mulai diputar saat tombol remote/klik pertama ditekan.
      */
     cegahScreenSaver() {
         const mintaWakeLock = async () => {
@@ -153,38 +159,51 @@ export default (konfigurasi) => ({
                     await navigator.wakeLock.request('screen');
                 }
             } catch {
-                // tidak didukung / ditolak — lapis kedua tetap berjalan
+                // tidak didukung / ditolak — lapis berikutnya tetap berjalan
             }
         };
         mintaWakeLock();
         document.addEventListener('visibilitychange', mintaWakeLock);
 
-        try {
+        const video = document.createElement('video');
+        Object.assign(video, { muted: true, playsInline: true, loop: true, autoplay: true });
+        video.setAttribute('muted', '');
+        video.setAttribute('playsinline', '');
+        video.setAttribute('loop', '');
+        video.setAttribute('aria-hidden', 'true');
+        video.style.cssText = 'position:fixed;width:4px;height:4px;opacity:0.01;pointer-events:none;bottom:0;left:0;z-index:-1;';
+        video.src = videoJagaLayar;
+        document.body.appendChild(video);
+
+        let pakaiCanvas = false;
+        const kanvasCadangan = () => {
+            if (pakaiCanvas || typeof HTMLCanvasElement.prototype.captureStream !== 'function') {
+                return;
+            }
+            pakaiCanvas = true;
             const canvas = document.createElement('canvas');
             canvas.width = canvas.height = 2;
             const ctx = canvas.getContext('2d');
-            const video = document.createElement('video');
-            Object.assign(video, { muted: true, playsInline: true, loop: true });
-            video.setAttribute('muted', '');
-            video.setAttribute('playsinline', '');
-            video.setAttribute('aria-hidden', 'true');
-            video.style.cssText = 'position:fixed;width:1px;height:1px;opacity:0.01;pointer-events:none;bottom:0;left:0;';
-            video.srcObject = canvas.captureStream(1);
-            document.body.appendChild(video);
-
             let n = 0;
             setInterval(() => {
                 ctx.fillStyle = n++ % 2 ? '#000' : '#010101'; // ubah piksel tiap detik agar stream tetap "hidup"
                 ctx.fillRect(0, 0, 2, 2);
             }, 1000);
+            video.removeAttribute('src');
+            video.srcObject = canvas.captureStream(1);
+            video.play().catch(() => {});
+        };
+        video.addEventListener('error', kanvasCadangan);
 
-            const putar = () => video.play().catch(() => {});
-            putar();
-            window.addEventListener('click', putar);
-            document.addEventListener('visibilitychange', putar);
-        } catch {
-            // captureStream tidak didukung — andalkan Wake Lock / pengaturan TV
-        }
+        const putar = () => {
+            if (video.paused) {
+                video.play().catch(() => {});
+            }
+        };
+        putar();
+        ['click', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, putar));
+        document.addEventListener('visibilitychange', putar);
+        setInterval(putar, 30000); // jaga-jaga bila TV menghentikan video diam-diam
     },
 
     // --- Layar penuh (tombol kecil di atas, atau tombol F) -------------------------------------
@@ -443,42 +462,83 @@ export default (konfigurasi) => ({
         window.addEventListener('keydown', aktifkan);
     },
 
-    bunyi(jumlah, lama = 0.25) {
+    /**
+     * Satu nada: square wave (terdengar lebih keras daripada sine) dengan volume dari admin,
+     * diawali/diakhiri fade singkat agar tidak "klik". Lewat compressor supaya tidak pecah.
+     */
+    nada(mulai, lama, frekuensi) {
+        const osc = this.audio.createOscillator();
+        const gain = this.audio.createGain();
+        const puncak = 0.6 * (this.volumeBeep ?? 0.8);
+        osc.type = 'square';
+        osc.frequency.value = frekuensi;
+        gain.gain.setValueAtTime(0.0001, mulai);
+        gain.gain.linearRampToValueAtTime(puncak, mulai + 0.02);
+        gain.gain.setValueAtTime(puncak, mulai + Math.max(0.03, lama - 0.08));
+        gain.gain.linearRampToValueAtTime(0.0001, mulai + lama);
+        osc.connect(gain).connect(this.keluaranAudio());
+        osc.start(mulai);
+        osc.stop(mulai + lama + 0.05);
+    },
+
+    keluaranAudio() {
+        if (!this.kompresor) {
+            this.kompresor = this.audio.createDynamicsCompressor();
+            this.kompresor.connect(this.audio.destination);
+        }
+        return this.kompresor;
+    },
+
+    /** `jumlah` bunyi berturut-turut, masing-masing `lama` detik. */
+    bunyi(jumlah, lama = 0.25, frekuensi = 880) {
         if (!this.audio || this.audio.state !== 'running') {
             return;
         }
         for (let i = 0; i < jumlah; i++) {
-            const mulai = this.audio.currentTime + i * (lama + 0.2);
-            const osc = this.audio.createOscillator();
-            const gain = this.audio.createGain();
-            osc.frequency.value = 880;
-            gain.gain.setValueAtTime(0.25, mulai);
-            gain.gain.exponentialRampToValueAtTime(0.001, mulai + lama);
-            osc.connect(gain).connect(this.audio.destination);
-            osc.start(mulai);
-            osc.stop(mulai + lama);
+            this.nada(this.audio.currentTime + i * (lama + 0.25), lama, frekuensi);
         }
     },
 
-    /** 1 menit menjelang adzan: 3 beep pendek. Saat iqamah tiba: 1 beep panjang. */
+    /**
+     * Hitung mundur: "tik" pendek tiap detik pada N detik terakhir sebelum adzan dan sebelum iqamah.
+     * Beep panjang (lamaBeep detik) tepat saat masuk adzan dan saat iqamah tiba (fase → sholat).
+     * Jumat: 3× beep panjang saat masuk waktu. Beep panjang hanya pada perpindahan fase yang
+     * benar-benar terjadi, jadi membuka/memuat ulang layar di tengah adzan tidak membunyikannya.
+     */
     periksaBeep() {
+        const f = this.fase;
+        const sebelumnya = this.faseSebelumnya;
+        this.faseSebelumnya = f.nama;
         if (!this.beep) {
             return;
         }
-        const f = this.fase;
         const kunci = `${kunciTanggal(this.sekarang)}-${f.waktu}`;
-        if (f.nama === 'normal' && SHOLAT.includes(f.waktu) && f.sisa <= 60000 && f.sisa > 0 && !this.sudahBeep[`${kunci}-menjelang`]) {
-            this.sudahBeep[`${kunci}-menjelang`] = true;
-            this.bunyi(3);
+        const sekali = (nama, aksi) => {
+            if (!this.sudahBeep[`${kunci}-${nama}`]) {
+                this.sudahBeep[`${kunci}-${nama}`] = true;
+                aksi();
+            }
+        };
+
+        const menujuAdzan = f.nama === 'normal' && SHOLAT.includes(f.waktu);
+        if ((menujuAdzan || f.nama === 'iqamah') && this.hitungMundurBeep > 0) {
+            const detik = Math.ceil(f.sisa / 1000);
+            if (detik >= 1 && detik <= this.hitungMundurBeep) {
+                sekali(`${f.nama}-tik-${detik}`, () => this.bunyi(1, 0.15, detik <= 3 ? 1320 : 1000));
+            }
         }
-        if (f.nama === 'sholat' && !this.sudahBeep[`${kunci}-iqamah`]) {
-            this.sudahBeep[`${kunci}-iqamah`] = true;
-            this.bunyi(1, 1.2);
+
+        if (sebelumnya === null || sebelumnya === f.nama) {
+            return;
         }
-        // Alarm masuk waktu Jumat: 3 bunyi panjang.
-        if (f.nama === 'jumat_tiba' && !this.sudahBeep[`${kunci}-jumat`]) {
-            this.sudahBeep[`${kunci}-jumat`] = true;
-            this.bunyi(3, 0.8);
+        if (f.nama === 'adzan') {
+            sekali('adzan', () => this.bunyi(1, this.lamaBeep, 880));
+        }
+        if (f.nama === 'sholat') {
+            sekali('iqamah', () => this.bunyi(1, this.lamaBeep, 880));
+        }
+        if (f.nama === 'jumat_tiba') {
+            sekali('jumat', () => this.bunyi(3, Math.min(this.lamaBeep, 2), 880));
         }
     },
 

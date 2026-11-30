@@ -153,6 +153,28 @@ class JamDigitalTest extends TestCase
         $this->get('/id/jam-digital')->assertOk()->assertSee('latar-1.jpg');
     }
 
+    public function test_sound_settings_have_defaults_and_are_clamped(): void
+    {
+        $this->seed(JamDigitalSeeder::class);
+
+        $bawaan = JadwalSholat::dataTampilan();
+        $this->assertSame(0.8, $bawaan['volumeBeep']);
+        $this->assertSame(3, $bawaan['lamaBeep']);
+        $this->assertSame(10, $bawaan['hitungMundurBeep']);
+
+        Setting::simpan(JadwalSholat::KUNCI, [
+            ...Setting::ambil(JadwalSholat::KUNCI),
+            'beep_volume' => '250',
+            'beep_lama' => '0',
+            'beep_hitung_mundur' => '99',
+        ]);
+
+        $data = JadwalSholat::dataTampilan();
+        $this->assertSame(1.0, $data['volumeBeep']);
+        $this->assertSame(1, $data['lamaBeep']);
+        $this->assertSame(30, $data['hitungMundurBeep']);
+    }
+
     public function test_friday_data_uses_dated_officers_then_defaults(): void
     {
         Setting::simpan(JadwalSholat::KUNCI, [

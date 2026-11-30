@@ -108,7 +108,6 @@ class JamDigital extends HalamanPengaturan
                 Tab::make('Tampilan')->schema([
                     Grid::make(2)->schema([
                         Toggle::make('format_24_jam')->label('Format 24 jam'),
-                        Toggle::make('bunyi_beep')->label('Bunyi beep menjelang adzan & saat iqamah'),
                         Toggle::make('slide_konten')->label('Tampilkan konten terbaru (pengumuman, agenda, berita) sebagai slide'),
                     ]),
                     CheckboxList::make('kategori_slide')
@@ -129,6 +128,22 @@ class JamDigital extends HalamanPengaturan
                             ->numeric()->minValue(1)->maxValue(24)->required()
                             ->helperText('Untuk mengambil konten & pengaturan terbaru.'),
                     ]),
+                ]),
+
+                Tab::make('Suara')->schema([
+                    Toggle::make('bunyi_beep')->label('Bunyikan beep di layar TV')->live(),
+                    Grid::make(3)->schema([
+                        TextInput::make('beep_volume')->label('Volume beep')->suffix('%')
+                            ->numeric()->minValue(10)->maxValue(100)->required()
+                            ->helperText('Kekerasan bunyi dari browser. Atur juga volume TV/speaker.'),
+                        TextInput::make('beep_lama')->label('Lama beep panjang')->suffix('detik')
+                            ->numeric()->minValue(1)->maxValue(10)->required()
+                            ->helperText('Bunyi panjang saat masuk waktu adzan dan saat iqamah tiba.'),
+                        TextInput::make('beep_hitung_mundur')->label('Hitung mundur berbunyi')->suffix('detik')
+                            ->numeric()->minValue(0)->maxValue(30)->required()
+                            ->helperText('Bunyi "tik" tiap detik pada detik-detik terakhir sebelum adzan dan sebelum iqamah. 0 = mati.'),
+                    ])->visible(fn (Get $get): bool => (bool) $get('bunyi_beep')),
+                    Text::make('Urutan bunyi: tik tiap detik (hitung mundur) → beep panjang saat adzan → … → tik tiap detik menjelang iqamah → beep panjang saat iqamah. Hari Jumat: beep panjang 3× saat masuk waktu. Suara hanya di layar TV (bukan widget beranda). Browser TV biasanya butuh satu kali tekan tombol remote/klik agar suara aktif. Uji: buka layar TV dengan ?uji=2026-11-30T18:13:45 (15 detik sebelum Maghrib).'),
                 ]),
 
                 Tab::make('Latar')->schema([
