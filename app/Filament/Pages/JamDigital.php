@@ -123,6 +123,7 @@ class JamDigital extends HalamanPengaturan
                         TextInput::make('durasi_slide')->label('Durasi per slide')->suffix('detik')->numeric()->minValue(5)->maxValue(120)->required(),
                         Select::make('koreksi_hijriah')->label('Koreksi tanggal Hijriah')
                             ->options(['-2' => '−2 hari', '-1' => '−1 hari', '0' => 'Tanpa koreksi', '1' => '+1 hari', '2' => '+2 hari'])
+                            ->helperText('Tanggal Hijriah berganti otomatis saat waktu Maghrib.')
                             ->required(),
                         TextInput::make('muat_ulang_jam')->label('Layar TV memuat ulang tiap')->suffix('jam')
                             ->numeric()->minValue(1)->maxValue(24)->required()

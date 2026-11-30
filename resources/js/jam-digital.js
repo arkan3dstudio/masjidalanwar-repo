@@ -404,9 +404,15 @@ export default (konfigurasi) => ({
     /**
      * Tanggal Hijriah: angka dihitung browser (kalender Umm al-Qura + koreksi hari dari admin),
      * nama bulan dari file bahasa (Muharram … Dzulhijjah), mis. "20 Jumada al-Akhirah 1448 H".
+     * Hari Hijriah dimulai saat Maghrib: sejak waktu Maghrib hari ini, tanggal Hijriah sudah +1
+     * (mis. Kamis setelah Maghrib = malam Jumat). Tanggal Masehi tetap berganti tengah malam.
      */
     get tanggalHijriah() {
         const d = new Date(this.sekarang);
+        const maghrib = this.hariIni?.maghrib;
+        if (maghrib && this.sekarang >= maghrib) {
+            d.setDate(d.getDate() + 1);
+        }
         d.setDate(d.getDate() + this.koreksiHijriah);
         try {
             const bagian = Object.fromEntries(

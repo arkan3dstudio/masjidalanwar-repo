@@ -1,6 +1,6 @@
 # Overlay production (VPS): kode + aset di-bake ke image, tanpa bind mount dan tanpa Vite.
 # PHP read-only; hanya storage/ dan public/uploads yang berupa volume.
-# Nginx tetap di 127.0.0.1: pasang reverse proxy / Cloudflare Tunnel untuk HTTPS.
+# Nginx tetap di 127.0.0.1: HTTPS lewat Nginx host + certbot (docs/DEPLOY-VPS.md).
 
 x-prod-app: &prod-app
   # Laravel configuration for production (APP_KEY, DB_*, MAIL_*, ...).

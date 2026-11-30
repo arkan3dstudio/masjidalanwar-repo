@@ -12,7 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Di VPS, HTTPS diterima Cloudflare Tunnel/Caddy lalu diteruskan ke Nginx (127.0.0.1).
+        // Di VPS, HTTPS diterima Nginx host (certbot) lalu diteruskan ke Nginx Docker (127.0.0.1:8080).
         // Percayai header X-Forwarded-* agar URL & aset dibuat https:// (tanpa mixed content).
         // Aman karena aplikasi tidak bisa diakses langsung dari internet.
         $middleware->trustProxies(at: '*');

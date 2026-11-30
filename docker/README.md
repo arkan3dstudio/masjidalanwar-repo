@@ -47,18 +47,16 @@ make restore FILE=docker/backups/masjidalanwar-db-YYYYmmdd-HHMMSS.sql.gz   # min
 
 ## Produksi (VPS)
 
+Panduan lengkap bertahap (GitHub → VPS → Docker → Nginx + HTTPS → pengamanan): **`docs/DEPLOY-VPS.md`**.
+
 ```bash
-cp docker/.env.prod.example docker/.env
-make setup                                    # secret baru khusus VPS
-cp .env.example docker/secrets/app.env && chmod 600 docker/secrets/app.env
-#   isi: APP_ENV=production APP_DEBUG=false APP_URL=https://domain APP_KEY=base64:...
-#        DB_HOST=mysql DB_DATABASE=masjidalanwar DB_USERNAME=masjid DB_PASSWORD=<docker/secrets/db_password>
-#        LOG_CHANNEL=stderr   (hindari ${VAR} di nilai)
+cp docker/.env.prod.example docker/.env      # isi APP_URL=https://domain-anda
+make setup                                    # secret + docker/secrets/app.env dibuat otomatis
 make build && make start
-make migrate                                  # = php artisan migrate (tambahkan --force: make artisan CMD="migrate --force")
+make artisan CMD="migrate --force"
 ```
 
-Nginx tetap di `127.0.0.1:8080`; HTTPS lewat Cloudflare Tunnel atau Caddy. Upload (`public/uploads`) dan `storage/` = volume.
+Nginx Docker tetap di `127.0.0.1:8080`; HTTPS lewat Nginx host + certbot. Upload (`public/uploads`) dan `storage/` = volume.
 
 ## Xdebug
 
