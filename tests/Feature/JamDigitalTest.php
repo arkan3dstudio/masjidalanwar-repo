@@ -175,6 +175,16 @@ class JamDigitalTest extends TestCase
         $this->assertSame(30, $data['hitungMundurBeep']);
     }
 
+    public function test_keep_awake_video_is_on_by_default_and_can_be_disabled(): void
+    {
+        $this->seed(JamDigitalSeeder::class);
+        $this->assertTrue(JadwalSholat::dataTampilan()['jagaLayar']);
+
+        Setting::simpan(JadwalSholat::KUNCI, [...Setting::ambil(JadwalSholat::KUNCI), 'jaga_layar' => false]);
+
+        $this->assertFalse(JadwalSholat::dataTampilan()['jagaLayar']);
+    }
+
     public function test_friday_data_uses_dated_officers_then_defaults(): void
     {
         Setting::simpan(JadwalSholat::KUNCI, [

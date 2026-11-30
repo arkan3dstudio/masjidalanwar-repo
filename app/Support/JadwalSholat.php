@@ -27,7 +27,7 @@ class JadwalSholat
     /**
      * Pengaturan bawaan, dipakai untuk isian yang belum disimpan admin.
      *
-     * @return array{jadwal_teks: string, iqamah: array<string, int>, imsak_menit: int, durasi_adzan: int, durasi_sholat: int, koreksi_hijriah: int, format_24_jam: bool, bunyi_beep: bool, beep_volume: int, beep_lama: int, beep_hitung_mundur: int, slide_konten: bool, kategori_slide: list<string>, jumlah_slide: int, durasi_slide: int, latar: list<string>, ganti_latar: int, gelap_latar: int, muat_ulang_jam: int, teks_berjalan: list<array<string, mixed>>, pesan: list<array<string, mixed>>, jumat_aktif: bool, jumat_tanpa_iqamah: bool, jumat_durasi_penanda: int, jumat_durasi_khutbah: int, jumat_pesan_khutbah: array<string, string>, jumat_petugas: array<string, ?string>, jumat_jadwal: list<array<string, mixed>>}
+     * @return array{jadwal_teks: string, iqamah: array<string, int>, imsak_menit: int, durasi_adzan: int, durasi_sholat: int, koreksi_hijriah: int, format_24_jam: bool, bunyi_beep: bool, beep_volume: int, beep_lama: int, beep_hitung_mundur: int, jaga_layar: bool, slide_konten: bool, kategori_slide: list<string>, jumlah_slide: int, durasi_slide: int, latar: list<string>, ganti_latar: int, gelap_latar: int, muat_ulang_jam: int, teks_berjalan: list<array<string, mixed>>, pesan: list<array<string, mixed>>, jumat_aktif: bool, jumat_tanpa_iqamah: bool, jumat_durasi_penanda: int, jumat_durasi_khutbah: int, jumat_pesan_khutbah: array<string, string>, jumat_petugas: array<string, ?string>, jumat_jadwal: list<array<string, mixed>>}
      */
     public static function bawaan(): array
     {
@@ -43,6 +43,7 @@ class JadwalSholat
             'beep_volume' => 80,
             'beep_lama' => 3,
             'beep_hitung_mundur' => 10,
+            'jaga_layar' => true,
             'slide_konten' => true,
             'kategori_slide' => ['pengumuman', 'agenda', 'kajian', 'berita'],
             'jumlah_slide' => 6,
@@ -190,7 +191,7 @@ class JadwalSholat
      * Data yang disisipkan ke halaman untuk dijalankan di browser (tanpa API).
      * Dengan $sekitar, jadwal dibatasi ke tanggal itu dan besoknya (cukup untuk widget beranda).
      *
-     * @return array{jadwal: array<string, array<string, string>>, iqamah: array<string, int>, imsakMenit: int, durasiAdzan: int, durasiSholat: int, koreksiHijriah: int, format24: bool, beep: bool, volumeBeep: float, lamaBeep: int, hitungMundurBeep: int, durasiSlide: int, muatUlangJam: int, latar: list<string>, gantiLatar: int, gelapLatar: int, locale: string, hari: list<string>, bulanHijriah: list<string>, akhiranHijriah: string, jumat: array<string, mixed>, label: array<string, string>}
+     * @return array{jadwal: array<string, array<string, string>>, iqamah: array<string, int>, imsakMenit: int, durasiAdzan: int, durasiSholat: int, koreksiHijriah: int, format24: bool, beep: bool, volumeBeep: float, lamaBeep: int, hitungMundurBeep: int, jagaLayar: bool, durasiSlide: int, muatUlangJam: int, latar: list<string>, gantiLatar: int, gelapLatar: int, locale: string, hari: list<string>, bulanHijriah: list<string>, akhiranHijriah: string, jumat: array<string, mixed>, label: array<string, string>}
      */
     public static function dataTampilan(?CarbonInterface $sekitar = null): array
     {
@@ -213,6 +214,7 @@ class JadwalSholat
             'beep' => (bool) $pengaturan['bunyi_beep'],
             'volumeBeep' => min(100, max(10, (int) $pengaturan['beep_volume'])) / 100.0,
             'lamaBeep' => min(10, max(1, (int) $pengaturan['beep_lama'])),
+            'jagaLayar' => (bool) $pengaturan['jaga_layar'],
             'hitungMundurBeep' => min(30, max(0, (int) $pengaturan['beep_hitung_mundur'])),
             'durasiSlide' => max(5, (int) $pengaturan['durasi_slide']),
             'muatUlangJam' => max(1, (int) $pengaturan['muat_ulang_jam']),

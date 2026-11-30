@@ -165,15 +165,26 @@ export default (konfigurasi) => ({
         mintaWakeLock();
         document.addEventListener('visibilitychange', mintaWakeLock);
 
+        if (this.jagaLayar === false || new URLSearchParams(window.location.search).get('jagalayar') === '0') {
+            return;
+        }
+
+        // Video dibungkus kotak 1 px yang memotong isinya: bila browser TV memaksa ukuran video
+        // (mis. LG webOS), tata letak halaman tidak ikut terdorong/membesar.
+        const wadah = document.createElement('div');
+        wadah.setAttribute('aria-hidden', 'true');
+        wadah.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1;contain:strict;';
         const video = document.createElement('video');
         Object.assign(video, { muted: true, playsInline: true, loop: true, autoplay: true });
         video.setAttribute('muted', '');
         video.setAttribute('playsinline', '');
         video.setAttribute('loop', '');
         video.setAttribute('aria-hidden', 'true');
-        video.style.cssText = 'position:fixed;width:4px;height:4px;opacity:0.01;pointer-events:none;bottom:0;left:0;z-index:-1;';
+        video.width = video.height = 1;
+        video.style.cssText = 'display:block;width:1px;height:1px;max-width:1px;max-height:1px;object-fit:cover;';
         video.src = videoJagaLayar;
-        document.body.appendChild(video);
+        wadah.appendChild(video);
+        document.body.appendChild(wadah);
 
         let pakaiCanvas = false;
         const kanvasCadangan = () => {

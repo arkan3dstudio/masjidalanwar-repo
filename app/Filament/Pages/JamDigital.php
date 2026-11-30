@@ -108,6 +108,8 @@ class JamDigital extends HalamanPengaturan
                 Tab::make('Tampilan')->schema([
                     Grid::make(2)->schema([
                         Toggle::make('format_24_jam')->label('Format 24 jam'),
+                        Toggle::make('jaga_layar')->label('Video pengaman screen saver (Smart TV)')
+                            ->helperText('Video tak terlihat agar TV tidak masuk screen saver. Matikan bila tampilan TV bermasalah. Coba tanpa video: tambahkan ?jagalayar=0 di alamat layar.'),
                         Toggle::make('slide_konten')->label('Tampilkan konten terbaru (pengumuman, agenda, berita) sebagai slide'),
                     ]),
                     CheckboxList::make('kategori_slide')
