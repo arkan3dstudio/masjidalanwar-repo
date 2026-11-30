@@ -147,7 +147,8 @@ export default (konfigurasi) => ({
 
     /**
      * Tiga lapis: (1) Screen Wake Lock API (butuh HTTPS; diminta ulang saat halaman tampil lagi),
-     * (2) video MP4 asli (H.264 + audio senyap, ± 3 KB, disisipkan di JS) yang diputar berulang —
+     * (2) video MP4 asli 2×2 px hitam (H.264 + audio senyap, ± 3 KB, disisipkan di JS) yang diputar berulang,
+     * suaranya dinyalakan setelah tombol remote pertama —
      * Smart TV seperti LG webOS tidak menyalakan screen saver selama ada video berjalan,
      * (3) cadangan: video dari canvas bila MP4 gagal diputar. Semuanya tidak terlihat jamaah.
      * Bila TV memblokir autoplay, video mulai diputar saat tombol remote/klik pertama ditekan.
@@ -173,15 +174,15 @@ export default (konfigurasi) => ({
         // (mis. LG webOS), tata letak halaman tidak ikut terdorong/membesar.
         const wadah = document.createElement('div');
         wadah.setAttribute('aria-hidden', 'true');
-        wadah.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:1px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1;contain:strict;';
+        wadah.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;overflow:hidden;pointer-events:none;z-index:60;contain:strict;background:#000;';
         const video = document.createElement('video');
         Object.assign(video, { muted: true, playsInline: true, loop: true, autoplay: true });
         video.setAttribute('muted', '');
         video.setAttribute('playsinline', '');
         video.setAttribute('loop', '');
         video.setAttribute('aria-hidden', 'true');
-        video.width = video.height = 1;
-        video.style.cssText = 'display:block;width:1px;height:1px;max-width:1px;max-height:1px;object-fit:cover;';
+        video.width = video.height = 2;
+        video.style.cssText = 'display:block;width:2px;height:2px;max-width:2px;max-height:2px;object-fit:cover;';
         video.src = videoJagaLayar;
         wadah.appendChild(video);
         document.body.appendChild(wadah);
@@ -211,6 +212,20 @@ export default (konfigurasi) => ({
                 video.play().catch(() => {});
             }
         };
+        // TV LG cenderung mengabaikan video bisu. Setelah tombol remote/klik pertama (gesture pengguna),
+        // suara video dinyalakan — trek audionya memang senyap, jadi tetap tidak terdengar apa pun.
+        const nyalakanSuaraVideo = () => {
+            if (video.muted && !pakaiCanvas) {
+                video.muted = false;
+                video.removeAttribute('muted');
+                video.volume = 1;
+                video.play().catch(() => {
+                    video.muted = true; // ditolak browser → kembali bisu agar tetap berputar
+                    video.play().catch(() => {});
+                });
+            }
+        };
+        ['click', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, nyalakanSuaraVideo));
         putar();
         ['click', 'keydown', 'touchstart'].forEach((ev) => window.addEventListener(ev, putar));
         document.addEventListener('visibilitychange', putar);
