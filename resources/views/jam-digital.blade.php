@@ -10,9 +10,15 @@
     <link rel="icon" type="image/png" sizes="96x96" href="{{ \App\Support\Situs::asetBerversi('favicon-96.png') }}">
     {{-- PWA: bisa di-install & tetap tampil offline (service worker /sw-jam.js) --}}
     <link rel="manifest" href="{{ asset('manifest-jam.webmanifest') }}">
-    <meta name="theme-color" content="#0a4f3c">
+    <meta name="theme-color" content="{{ $gaya['warnaTema'] }}">
     <link rel="apple-touch-icon" href="{{ asset('icon-jam-192.png') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    {{-- Font & tema warna pilihan admin (Jam Digital → Tampilan). Font disimpan di /fonts/jam (gratis, OFL). --}}
+    <style>
+        {!! $gaya['fontFace'] !!}
+        body { {!! $gaya['variabel'] !!}; --font-jam: {!! $gaya['fontJam'] !!}; font-family: {!! $gaya['fontTeks'] !!}; }
+        .font-jam { font-family: var(--font-jam); }
+    </style>
 </head>
 <body class="pattern-islamic h-screen overflow-hidden text-white">
 <div x-data="jamDigital(@js([
@@ -80,13 +86,13 @@
             <main class="grid flex-1 grid-cols-12 items-center gap-[2vw] px-[3vw]">
                 {{-- Jam rata atas (dekat logo), bukan di tengah area --}}
                 <section class="self-start pt-[1.2vw]" :class="{ 'col-span-7': slidesTampil.length, 'col-span-12 text-center': !slidesTampil.length }">
-                    <p class="font-bold leading-none tabular-nums tracking-tight drop-shadow-lg">
+                    <p class="font-bold leading-none tabular-nums font-jam tracking-tight drop-shadow-lg">
                         <span class="text-[13vw]" x-text="jamUtama"></span><span class="ml-[0.6vw] align-top text-[4.5vw] text-gold-300" x-text="detik"></span>
                         <span class="ml-[0.4vw] text-[2.4vw] text-gold-300" x-show="ampm" x-text="ampm"></span>
                     </p>
                     <div class="mt-[1.5vw] inline-flex items-baseline gap-[1.2vw] rounded-[1.2vw] bg-black/25 px-[2vw] py-[1vw]">
                         <span class="text-[2.2vw]" x-text="teksStatus"></span>
-                        <span class="text-[3.6vw] font-bold tabular-nums text-gold-300" x-text="sisa"></span>
+                        <span class="text-[3.6vw] font-bold tabular-nums font-jam text-gold-300" x-text="sisa"></span>
                     </div>
                 </section>
 
@@ -138,7 +144,7 @@
                     <div class="rounded-[1.2vw] px-[0.5vw] py-[1vw] text-center transition"
                          :class="{ 'bg-gold-500 text-brand-900 shadow-xl scale-105': w.berikutnya, 'bg-black/30': !w.berikutnya }">
                         <p class="text-[1.6vw] font-semibold" x-text="w.label"></p>
-                        <p class="text-[3.3vw] font-bold leading-tight tabular-nums" x-text="w.jam"></p>
+                        <p class="text-[3.3vw] font-bold leading-tight tabular-nums font-jam" x-text="w.jam"></p>
                         <p class="text-[1.1vw] opacity-80" x-text="w.iqamah !== null ? `iqamah +${w.iqamah} {{ __('situs.jam.status.menit') }}` : ' '"></p>
                     </div>
                 </template>
@@ -147,7 +153,7 @@
     </template>
 
     {{-- Bawah: teks berjalan --}}
-    <footer class="overflow-hidden bg-brand-900/90 py-[0.8vw] text-[1.8vw] text-gold-300" x-show="teksBerjalan.length">
+    <footer class="overflow-hidden bg-brand-900 py-[0.8vw] text-[1.8vw] text-gold-300" x-show="teksBerjalan.length">
         <span class="teks-berjalan" :style="`--durasi: ${Math.max(30, teksBerjalan.join('').length * 0.3)}s`">
             <span class="pr-[6vw]" x-text="teksBerjalan.join('   •   ')"></span>
             <span class="pr-[6vw]" aria-hidden="true" x-text="teksBerjalan.join('   •   ')"></span>
@@ -158,16 +164,16 @@
     <div x-show="fase.nama === 'adzan'" x-cloak x-transition.opacity
          class="pattern-islamic absolute inset-0 z-20 flex flex-col items-center justify-center text-center">
         <p class="text-[4vw] font-bold text-gold-300" x-text="teksStatus"></p>
-        <p class="mt-[1vw] text-[15vw] font-bold leading-none tabular-nums" x-text="sisa"></p>
+        <p class="mt-[1vw] text-[15vw] font-bold leading-none tabular-nums font-jam" x-text="sisa"></p>
         <p class="mt-[2vw] text-[2.4vw] text-white/80">{{ __('situs.jam.status.menuju_iqamah') }}</p>
-        <p class="mt-[3vw] text-[2.4vw] tabular-nums text-white/70" x-text="jamUtama + ':' + detik"></p>
+        <p class="mt-[3vw] text-[2.4vw] tabular-nums font-jam text-white/70" x-text="jamUtama + ':' + detik"></p>
     </div>
 
     {{-- Layar penuh saat iqamah: hanya timer mundur, sangat besar, latar polos (tanpa konten/slide/latar gambar) --}}
     <div x-show="fase.nama === 'iqamah'" x-cloak x-transition.opacity
          class="absolute inset-0 z-30 flex items-center justify-center bg-brand-900"
          role="timer" :aria-label="teksStatus + ' ' + sisa">
-        <p class="text-[30vw] font-bold leading-none tabular-nums tracking-tight text-white" x-text="sisa"></p>
+        <p class="text-[30vw] font-bold leading-none tabular-nums font-jam tracking-tight text-white" x-text="sisa"></p>
     </div>
 
     {{-- Jumat: penanda masuk waktu (alarm berbunyi) + info petugas --}}
@@ -185,7 +191,7 @@
                 </template>
             </div>
         </template>
-        <p class="mt-[3vw] text-[2.4vw] tabular-nums text-white/70" x-text="jamUtama + ':' + detik"></p>
+        <p class="mt-[3vw] text-[2.4vw] tabular-nums font-jam text-white/70" x-text="jamUtama + ':' + detik"></p>
     </div>
 
     {{-- Jumat: mode siaga selama khutbah & sholat (redup, pesan khusus) --}}
@@ -196,7 +202,7 @@
         <template x-if="petugasJumat">
             <p class="mt-[2vw] text-[1.6vw] text-white/35" x-text="petugasJumat.filter((b) => b.label !== label.tema).map((b) => b.label + ': ' + b.nilai).join('   •   ')"></p>
         </template>
-        <p class="mt-[3vw] text-[5vw] font-bold tabular-nums text-white/25" x-text="jamUtama"></p>
+        <p class="mt-[3vw] text-[5vw] font-bold tabular-nums font-jam text-white/25" x-text="jamUtama"></p>
     </div>
 
     {{-- Layar redup saat sholat berlangsung --}}
@@ -204,7 +210,7 @@
          class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black text-center">
         <p class="text-[3.5vw] font-semibold text-white/60">{{ __('situs.jam.status.sholat') }}</p>
         <p class="mt-[1vw] text-[2vw] text-white/40">{{ __('situs.jam.status.shaf') }}</p>
-        <p class="mt-[3vw] text-[5vw] font-bold tabular-nums text-white/30" x-text="jamUtama"></p>
+        <p class="mt-[3vw] text-[5vw] font-bold tabular-nums font-jam text-white/30" x-text="jamUtama"></p>
     </div>
 
     {{-- Penanda offline: layar tetap berjalan dengan data terakhir yang tersimpan --}}

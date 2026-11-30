@@ -6,11 +6,13 @@ use App\Enums\Kategori;
 use App\Filament\Support\Kolom;
 use App\Http\Controllers\JamDigitalController;
 use App\Support\JadwalSholat;
+use App\Support\TampilanJam;
 use BackedEnum;
 use Carbon\Carbon;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -130,6 +132,28 @@ class JamDigital extends HalamanPengaturan
                             ->numeric()->minValue(1)->maxValue(24)->required()
                             ->helperText('Untuk mengambil konten & pengaturan terbaru.'),
                     ]),
+                ]),
+
+                Tab::make('Font & warna')->schema([
+                    Grid::make(2)->schema([
+                        Select::make('font_teks')->label('Font teks')
+                            ->options(TampilanJam::pilihanFont())->required()
+                            ->helperText('Nama masjid, tanggal, nama waktu sholat, slide, teks berjalan.'),
+                        Select::make('font_jam')->label('Font angka jam')
+                            ->options(TampilanJam::pilihanFont())->required()
+                            ->helperText('Jam besar, hitung mundur, waktu sholat, timer iqamah.'),
+                    ]),
+                    Grid::make(3)->schema([
+                        Select::make('tema_warna')->label('Tema warna')
+                            ->options(TampilanJam::pilihanTema())->required()->live(),
+                        ColorPicker::make('warna_utama')->label('Warna utama (latar)')
+                            ->regex('/^#[0-9a-fA-F]{6}$/')
+                            ->visible(fn (Get $get): bool => $get('tema_warna') === 'kustom'),
+                        ColorPicker::make('warna_aksen')->label('Warna aksen (sorotan)')
+                            ->regex('/^#[0-9a-fA-F]{6}$/')
+                            ->visible(fn (Get $get): bool => $get('tema_warna') === 'kustom'),
+                    ]),
+                    Text::make('Semua font gratis (SIL Open Font License) dan tersimpan di server sendiri, jadi tetap tampil saat offline. Warna gelap untuk layar adzan/iqamah dan warna muda untuk angka hitung mundur dibuat otomatis dari tema. Setelah menyimpan, layar TV ikut berubah dalam ± 5 menit (atau muat ulang layar).'),
                 ]),
 
                 Tab::make('Suara')->schema([

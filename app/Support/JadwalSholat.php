@@ -27,7 +27,7 @@ class JadwalSholat
     /**
      * Pengaturan bawaan, dipakai untuk isian yang belum disimpan admin.
      *
-     * @return array{jadwal_teks: string, iqamah: array<string, int>, imsak_menit: int, durasi_adzan: int, durasi_sholat: int, koreksi_hijriah: int, format_24_jam: bool, bunyi_beep: bool, beep_volume: int, beep_lama: int, beep_hitung_mundur: int, jaga_layar: bool, slide_konten: bool, kategori_slide: list<string>, jumlah_slide: int, durasi_slide: int, latar: list<string>, ganti_latar: int, gelap_latar: int, muat_ulang_jam: int, teks_berjalan: list<array<string, mixed>>, pesan: list<array<string, mixed>>, jumat_aktif: bool, jumat_tanpa_iqamah: bool, jumat_durasi_penanda: int, jumat_durasi_khutbah: int, jumat_pesan_khutbah: array<string, string>, jumat_petugas: array<string, ?string>, jumat_jadwal: list<array<string, mixed>>}
+     * @return array{jadwal_teks: string, iqamah: array<string, int>, imsak_menit: int, durasi_adzan: int, durasi_sholat: int, koreksi_hijriah: int, format_24_jam: bool, bunyi_beep: bool, beep_volume: int, beep_lama: int, beep_hitung_mundur: int, jaga_layar: bool, tema_warna: string, warna_utama: string, warna_aksen: string, font_teks: string, font_jam: string, slide_konten: bool, kategori_slide: list<string>, jumlah_slide: int, durasi_slide: int, latar: list<string>, ganti_latar: int, gelap_latar: int, muat_ulang_jam: int, teks_berjalan: list<array<string, mixed>>, pesan: list<array<string, mixed>>, jumat_aktif: bool, jumat_tanpa_iqamah: bool, jumat_durasi_penanda: int, jumat_durasi_khutbah: int, jumat_pesan_khutbah: array<string, string>, jumat_petugas: array<string, ?string>, jumat_jadwal: list<array<string, mixed>>}
      */
     public static function bawaan(): array
     {
@@ -44,6 +44,11 @@ class JadwalSholat
             'beep_lama' => 3,
             'beep_hitung_mundur' => 10,
             'jaga_layar' => true,
+            'tema_warna' => 'zamrud',
+            'warna_utama' => '#0a4f3c',
+            'warna_aksen' => '#c9a24a',
+            'font_teks' => 'inter',
+            'font_jam' => 'inter',
             'slide_konten' => true,
             'kategori_slide' => ['pengumuman', 'agenda', 'kajian', 'berita'],
             'jumlah_slide' => 6,

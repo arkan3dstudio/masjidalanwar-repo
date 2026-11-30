@@ -1,0 +1,7 @@
+Font layar Jam Digital (subset latin, woff2), diunduh dari fonts.bunny.net.
+Semua berlisensi SIL Open Font License 1.1 — bebas dipakai, termasuk komersial:
+https://openfontlicense.org
+
+Poppins (Indian Type Foundry) · Montserrat (Julieta Ulanovsky dkk.) · Rubik (Hubert & Fischer)
+Oswald (Vernon Adams dkk.) · Bebas Neue (Dharma Type) · Orbitron (Matt McInerney)
+Share Tech Mono (Carrois Apostrophe) · Lexend (Bonnie Shaver-Troup, Thomas Jockin dkk.)

@@ -9,6 +9,7 @@ use App\Models\Informasi;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\JadwalSholat;
+use App\Support\TampilanJam;
 use Database\Seeders\JamDigitalSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -183,6 +184,56 @@ class JamDigitalTest extends TestCase
         Setting::simpan(JadwalSholat::KUNCI, [...Setting::ambil(JadwalSholat::KUNCI), 'jaga_layar' => false]);
 
         $this->assertFalse(JadwalSholat::dataTampilan()['jagaLayar']);
+    }
+
+    public function test_screen_uses_default_font_and_emerald_theme(): void
+    {
+        $this->seed(JamDigitalSeeder::class);
+
+        $this->get('/id/jam-digital')->assertOk()
+            ->assertSee('--color-brand-800:#0a4f3c', false)
+            ->assertSee('font-jam', false)
+            ->assertDontSee('@font-face', false);
+    }
+
+    public function test_chosen_fonts_and_preset_theme_are_embedded_and_cached_offline(): void
+    {
+        $this->seed(JamDigitalSeeder::class);
+        Setting::simpan(JadwalSholat::KUNCI, [
+            ...Setting::ambil(JadwalSholat::KUNCI),
+            'font_teks' => 'poppins',
+            'font_jam' => 'orbitron',
+            'tema_warna' => 'biru_malam',
+        ]);
+
+        $respons = $this->get('/id/jam-digital')->assertOk()
+            ->assertSee("font-family:'Poppins'", false)
+            ->assertSee("--font-jam: 'Orbitron', sans-serif", false)
+            ->assertSee('--color-brand-800:#1e2f5c', false)
+            ->assertSee('<meta name="theme-color" content="#1e2f5c">', false);
+
+        $this->assertContains(asset('fonts/jam/orbitron-700.woff2'), $respons->viewData('asetOffline'));
+    }
+
+    public function test_custom_theme_derives_shades_and_rejects_invalid_colors(): void
+    {
+        $warna = TampilanJam::warna(['tema_warna' => 'kustom', 'warna_utama' => '#FF0000', 'warna_aksen' => '#000000']);
+        $this->assertSame(['utama' => '#ff0000', 'gelap' => '#b30000', 'aksen' => '#000000', 'aksen_muda' => '#737373'], $warna);
+
+        $aman = TampilanJam::warna(['tema_warna' => 'kustom', 'warna_utama' => 'red;}body{display:none', 'warna_aksen' => null]);
+        $this->assertSame(TampilanJam::TEMA['zamrud']['utama'], $aman['utama']);
+        $this->assertSame(TampilanJam::TEMA['zamrud']['aksen'], $aman['aksen']);
+
+        $this->assertSame(TampilanJam::TEMA['zamrud']['utama'], TampilanJam::warna(['tema_warna' => 'tidak-ada'])['utama']);
+    }
+
+    public function test_every_font_option_has_its_files(): void
+    {
+        foreach (TampilanJam::FONT as $kunci => $font) {
+            foreach ($font['bobot'] as $bobot) {
+                $this->assertFileExists(public_path("fonts/jam/{$kunci}-{$bobot}.woff2"));
+            }
+        }
     }
 
     public function test_friday_data_uses_dated_officers_then_defaults(): void

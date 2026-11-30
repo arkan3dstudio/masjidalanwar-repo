@@ -6,6 +6,7 @@ use App\Enums\Kategori;
 use App\Models\Informasi;
 use App\Support\JadwalSholat;
 use App\Support\Situs;
+use App\Support\TampilanJam;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Str;
@@ -46,7 +47,7 @@ class JamDigitalController extends Controller
     }
 
     /**
-     * @return array{namaMasjid: string, logo: ?string, data: array<string, mixed>, slides: list<array<string, mixed>>, teksBerjalan: list<string>}
+     * @return array{namaMasjid: string, logo: ?string, data: array<string, mixed>, gaya: array<string, mixed>, slides: list<array<string, mixed>>, teksBerjalan: list<string>}
      */
     private function dataLayar(): array
     {
@@ -56,6 +57,7 @@ class JamDigitalController extends Controller
             'namaMasjid' => Situs::namaMasjid(),
             'logo' => media_url(Situs::pengaturan()['logo'] ?? null),
             'data' => JadwalSholat::dataTampilan(),
+            'gaya' => TampilanJam::gaya($pengaturan),
             'slides' => [...$this->slidePesan($pengaturan), ...$this->slideKonten($pengaturan)],
             'teksBerjalan' => collect($pengaturan['teks_berjalan'])
                 ->map(fn (array $baris): ?string => tr($baris['teks'] ?? null))
@@ -78,7 +80,7 @@ class JamDigitalController extends Controller
     }
 
     /**
-     * Gambar yang disimpan service worker agar layar tetap lengkap saat offline.
+     * Gambar & font yang disimpan service worker agar layar tetap lengkap saat offline.
      *
      * @param  array<string, mixed>  $layar
      * @return list<string>
@@ -89,6 +91,7 @@ class JamDigitalController extends Controller
             $layar['logo'],
             ...$layar['data']['latar'],
             ...array_column($layar['slides'], 'gambar'),
+            ...$layar['gaya']['fileFont'],
             Situs::asetBerversi('favicon.ico'),
             Situs::asetBerversi('favicon-96.png'),
         ])));

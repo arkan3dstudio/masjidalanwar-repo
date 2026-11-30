@@ -3,7 +3,7 @@
  *
  * Hanya menangani:
  *   - halaman /{lang}/jam-digital  → jaringan dulu (data terbaru), cadangan dari cache bila offline
- *   - /build/assets/*              → cache dulu (nama file ber-hash, tidak pernah berubah)
+ *   - /build/assets/*, /fonts/jam/* → cache dulu (nama file ber-hash / font tidak pernah berubah)
  *   - /uploads/*, /favicon*        → cache dulu sambil diperbarui di latar (logo, latar, poster)
  * Endpoint /jam-digital/versi selalu ke jaringan (dipakai untuk cek sinkron).
  * Permintaan lain (website biasa, admin) tidak disentuh.
@@ -66,7 +66,7 @@ self.addEventListener('fetch', (event) => {
 
     if (req.mode === 'navigate' && /^\/(id|en)\/jam-digital\/?$/.test(url.pathname)) {
         event.respondWith(jaringanDulu(req, url));
-    } else if (url.pathname.startsWith('/build/assets/')) {
+    } else if (url.pathname.startsWith('/build/assets/') || url.pathname.startsWith('/fonts/jam/')) {
         event.respondWith(cacheDulu(req));
     } else if (url.pathname.startsWith('/uploads/') || url.pathname.startsWith('/favicon')) {
         event.respondWith(cacheSambilPerbarui(req, event));
