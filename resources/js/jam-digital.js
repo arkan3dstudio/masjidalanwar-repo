@@ -49,6 +49,9 @@ export default (konfigurasi) => ({
     perluKlikSuara: false,
     sudahBeep: {},
     faseSebelumnya: null,
+    // Dibuka dari aplikasi Android TV "Jam Masjid Al-Anwar": layar sudah dijaga Android (selalu menyala,
+    // layar penuh), jadi tombol Layar penuh & video pengaman screen saver tidak dipakai.
+    diAplikasi: navigator.userAgent.includes('AlAnwarJamTV'),
     kompresor: null,
     dimuatPada: Date.now(),
 
@@ -83,9 +86,13 @@ export default (konfigurasi) => ({
 
         // Hanya di halaman layar TV (bukan widget beranda), agar tombol F tidak mengganggu pengunjung.
         if (this.modeLayar) {
-            this.siapkanLayarPenuh();
-            this.cegahScreenSaver();
+            if (!this.diAplikasi) {
+                this.siapkanLayarPenuh();
+                this.cegahScreenSaver();
+            }
             this.siapkanOffline();
+            // Dipanggil aplikasi Android TV saat sinkron otomatis / WiFi tersambung kembali.
+            window.jamDigitalSinkron = () => this.cekSinkron();
         }
     },
 

@@ -69,6 +69,10 @@ export default defineConfig({
             ],
         },
     },
+    // JS juga diterjemahkan untuk browser lama (Smart TV, WebView TV box yang jarang diperbarui).
+    build: {
+        target: ['chrome79', 'safari14', 'firefox78'],
+    },
     server: {
         watch: {
             ignored: ['**/storage/framework/views/**'],

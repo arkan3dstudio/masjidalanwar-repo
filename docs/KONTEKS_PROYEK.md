@@ -58,6 +58,8 @@ Selesai & terverifikasi: scaffold, migrasi (8 tabel) jalan, 16 rute admin terdaf
 
 **Kompatibilitas Smart TV & Font/Warna Jam Digital (2026-11-30):** browser LG webOS 6–23 (Chromium 79–94) membuang `@layer`/`oklch`/`:where` Tailwind 4 → halaman tampil polos. Perbaikan di `vite.config.js`: `postcss-preset-env` (devDependency, target chrome ≥ 79) + plugin kecil `bukaWhere` (membuka `:where()`); hasil CSS tanpa `@layer`/`oklch`/`:where`, tampilan desktop identik. Jam Digital → tab **Font & warna**: `font_teks`, `font_jam` (9 font OFL, file woff2 di `public/fonts/jam`, di-cache SW), `tema_warna` (7 preset + kustom `warna_utama`/`warna_aksen`), logika `app/Support/TampilanJam.php` (menimpa `--color-brand-800/900`, `--color-gold-300/500` di `<style>` halaman; elemen angka pakai kelas `font-jam`). Gembok silang merah di TV = sertifikat ECDSA Let's Encrypt; disarankan certbot `--key-type rsa`.
 
+**Aplikasi Android TV (2026-12-01):** proyek Flutter terpisah `../masjidalanwar_jamtv` (APK `rilis/JamMasjidAlAnwar-TV-v1.0.0.apk`, panduan di README-nya) — WebView layar penuh ke `/id/jam-digital`, `FLAG_KEEP_SCREEN_ON`, auto-start (BootReceiver, opsi launcher HOME), sinkron otomatis memanggil `window.jamDigitalSinkron()`, watchdog, menu remote. Sisi web: `diAplikasi` (User-Agent `AlAnwarJamTV`) → tanpa tombol Layar penuh & video pengaman. `vite.config.js` kini juga `build.target` chrome79 (JS Vite 8 sebelumnya memakai `||=`/`??=` yang gagal di WebView/Chromium < 85).
+
 **Temuan dari pengujian:** `tests/Feature/ExampleTest` gagal (mengharapkan 200 dari `/`, padahal `/` redirect ke `/id`); `public/robots.txt` statis menutupi route `robots`.
 
 **Belum terverifikasi**: login admin di browser & akses peran.

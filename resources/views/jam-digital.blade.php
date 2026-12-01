@@ -35,7 +35,7 @@
      :class="{ 'cursor-none': layarPenuh && !kursorAktif }">
 
     {{-- Tombol layar penuh (atas tengah). Dalam layar penuh ikut tersembunyi bila mouse diam 3 detik. Pintasan: F --}}
-    <button type="button" @click="alihLayarPenuh()" x-show="kursorAktif" x-transition.opacity
+    <button type="button" @click="alihLayarPenuh()" x-show="kursorAktif && !diAplikasi" x-transition.opacity
             class="absolute left-1/2 top-[0.6vw] z-50 flex -translate-x-1/2 items-center gap-[0.4vw] rounded-full bg-black/40 px-[0.9vw] py-[0.35vw] text-[0.85vw] text-white/80 ring-1 ring-white/15 backdrop-blur transition hover:bg-black/60 hover:text-white"
             :aria-label="layarPenuh ? @js(__('situs.jam.keluar_layar_penuh')) : @js(__('situs.jam.layar_penuh'))"
             :title="(layarPenuh ? @js(__('situs.jam.keluar_layar_penuh')) : @js(__('situs.jam.layar_penuh'))) + ' (F)'">
