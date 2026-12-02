@@ -145,9 +145,11 @@ class JamDigitalTest extends TestCase
             ...Setting::ambil(JadwalSholat::KUNCI),
             'latar' => ['jam-digital/latar-1.jpg', 'jam-digital/latar-2.jpg'],
             'gelap_latar' => '45',
+            'buram_latar' => '99',
         ]);
 
         $data = JadwalSholat::dataTampilan();
+        $this->assertSame(20, $data['buramLatar']);
 
         $this->assertSame([media_url('jam-digital/latar-1.jpg'), media_url('jam-digital/latar-2.jpg')], $data['latar']);
         $this->assertSame(45, $data['gelapLatar']);
@@ -225,6 +227,147 @@ class JamDigitalTest extends TestCase
         $this->assertSame(TampilanJam::TEMA['zamrud']['aksen'], $aman['aksen']);
 
         $this->assertSame(TampilanJam::TEMA['zamrud']['utama'], TampilanJam::warna(['tema_warna' => 'tidak-ada'])['utama']);
+    }
+
+    public function test_classic_style_is_default_and_unchanged(): void
+    {
+        $this->seed(JamDigitalSeeder::class);
+
+        $this->get('/id/jam-digital')->assertOk()
+            ->assertSee('class="h-screen overflow-hidden pattern-islamic text-white"', false)
+            ->assertSee('teks-berjalan', false)
+            ->assertDontSee('--jam-latar', false)
+            ->assertDontSee('Info Masjid');
+    }
+
+    public function test_modern_design_shows_subtitle_zone_and_ticker_label(): void
+    {
+        $this->seed(JamDigitalSeeder::class);
+        Setting::simpan(JadwalSholat::KUNCI, [
+            ...Setting::ambil(JadwalSholat::KUNCI),
+            'gaya_tampilan' => 'desain_4',
+            'subjudul' => ['id' => 'Tegal Sari Mandala III', 'en' => ''],
+            'label_zona' => 'WIB',
+        ]);
+
+        $respons = $this->get('/id/jam-digital')->assertOk()
+            ->assertSee('--jam-latar:linear-gradient', false)
+            ->assertSee('--color-brand-800:#0a4f3c', false)
+            ->assertSee('Tegal Sari Mandala III')
+            ->assertSee('Info Masjid');
+
+        $this->assertSame('desain_4', $respons->viewData('gaya')['gaya']);
+    }
+
+    public function test_emptied_zone_label_stays_hidden_instead_of_default(): void
+    {
+        $this->seed(JamDigitalSeeder::class);
+        Setting::simpan(JadwalSholat::KUNCI, [...Setting::ambil(JadwalSholat::KUNCI), 'gaya_tampilan' => 'desain_1', 'label_zona' => null]);
+
+        $this->assertSame('', JadwalSholat::pengaturan()['label_zona']);
+        $this->assertSame('', $this->get('/id/jam-digital')->assertOk()->viewData('labelZona'));
+    }
+
+    public function test_background_overlay_is_dark_by_default_and_can_follow_design(): void
+    {
+        $dasar = ['gaya_tampilan' => 'desain_1', 'latar' => ['jam-digital/a.jpg']];
+
+        $gelap = TampilanJam::gaya($dasar);
+        $this->assertTrue($gelap['desain']['gelap']);
+        $this->assertSame('#000', $gelap['lapisan']);
+
+        $ikutDesain = TampilanJam::gaya([...$dasar, 'lapisan_latar' => 'desain']);
+        $this->assertFalse($ikutDesain['desain']['gelap']);
+        $this->assertSame('var(--jam-latar)', $ikutDesain['lapisan']);
+
+        $this->assertFalse(TampilanJam::gaya(['gaya_tampilan' => 'desain_1'])['desain']['gelap']);
+    }
+
+    public function test_url_preview_overrides_style_without_saving(): void
+    {
+        $this->seed(JamDigitalSeeder::class);
+
+        $respons = $this->get('/id/jam-digital?gaya=desain_5&font=orbitron&tema=marun')->assertOk()
+            ->assertSee('--skala-jam:0.8', false)
+            ->assertSee('--color-brand-800:#6b1f2a', false);
+
+        $this->assertTrue($respons->viewData('pratinjau'));
+        $this->assertSame('desain_5', $respons->viewData('gaya')['gaya']);
+        $this->assertSame('klasik', JadwalSholat::pengaturan()['gaya_tampilan']);
+        $this->assertFalse($this->get('/id/jam-digital?gaya=aneh')->viewData('pratinjau'));
+    }
+
+    public function test_clock_scale_follows_font_width(): void
+    {
+        $this->assertStringContainsString('--skala-jam:1;', TampilanJam::gaya([])['variabel'].';');
+        $this->assertStringContainsString('--skala-jam:1.15', TampilanJam::gaya(['font_jam' => 'bebas-neue'])['variabel']);
+        $this->assertStringContainsString('--skala-jam:0.8', TampilanJam::gaya(['font_jam' => 'orbitron'])['variabel']);
+    }
+
+    public function test_website_follows_clock_theme_only_when_enabled(): void
+    {
+        $this->get('/id')->assertOk()->assertDontSee('--color-brand-50:', false);
+
+        Setting::simpan(JadwalSholat::KUNCI, ['tema_situs' => true, 'tema_warna' => 'marun']);
+        $this->get('/id')->assertOk()
+            ->assertSee('--color-brand-800:#6b1f2a', false)
+            ->assertSee('--color-gold-500:#d8a44a', false)
+            ->assertSee('--color-brand-50:', false);
+
+        $this->assertNull(TampilanJam::temaSitus(['tema_situs' => true, 'tema_warna' => 'zamrud']));
+        $this->assertNull(TampilanJam::temaSitus(['tema_situs' => false, 'tema_warna' => 'marun']));
+    }
+
+    public function test_website_palette_keeps_light_and_dark_shades_in_order(): void
+    {
+        $variabel = TampilanJam::temaSitus(['tema_situs' => true, 'tema_warna' => 'biru_malam'])['variabel'];
+        preg_match_all('/--color-brand-(\d+):#([0-9a-f]{6})/', $variabel, $cocok, PREG_SET_ORDER);
+
+        $terang = array_map(fn (array $c): int => array_sum(sscanf($c[2], '%02x%02x%02x')), $cocok);
+        $urutTurun = $terang;
+        rsort($urutTurun);
+
+        $this->assertCount(9, $cocok);
+        $this->assertSame($urutTurun, $terang, 'brand-50 paling terang, brand-900 paling gelap');
+    }
+
+    public function test_unknown_style_falls_back_to_classic(): void
+    {
+        $this->assertSame('klasik', TampilanJam::gaya(['gaya_tampilan' => 'aneh'])['gaya']);
+        $this->assertSame('desain_7', TampilanJam::gaya(['gaya_tampilan' => 'modern_gelap'])['gaya']);
+        $this->assertCount(10, TampilanJam::DESAIN);
+    }
+
+    public function test_every_design_renders_and_can_use_admin_theme_instead(): void
+    {
+        $this->seed(JamDigitalSeeder::class);
+
+        foreach (array_keys(TampilanJam::DESAIN) as $desain) {
+            Setting::simpan(JadwalSholat::KUNCI, [...Setting::ambil(JadwalSholat::KUNCI), 'gaya_tampilan' => $desain]);
+            $this->get('/id/jam-digital')->assertOk()->assertSee('Info Masjid');
+        }
+
+        // Warna & font desain selalu mengikuti pengaturan Klasik (Tema warna, Font)
+        $tema = TampilanJam::gaya(['gaya_tampilan' => 'desain_3', 'tema_warna' => 'marun', 'font_jam' => 'oswald']);
+        $this->assertStringContainsString('--color-brand-800:#6b1f2a', $tema['variabel']);
+        $this->assertStringContainsString('Oswald', $tema['fontJam']);
+    }
+
+    public function test_qris_becomes_poster_slide_only_when_enabled_and_image_exists(): void
+    {
+        $this->seed(JamDigitalSeeder::class);
+        Setting::simpan('donasi', ['qris' => 'donasi/qris.png']);
+
+        $qris = fn (): array => array_values(array_filter($this->get('/id/jam-digital')->viewData('slides'), fn (array $s): bool => $s['jenis'] === 'qris'));
+
+        $this->assertSame([], $qris());
+
+        Setting::simpan(JadwalSholat::KUNCI, [...Setting::ambil(JadwalSholat::KUNCI), 'slide_qris' => true]);
+
+        $slide = $qris()[0];
+        $this->assertTrue($slide['poster']);
+        $this->assertSame(media_url('donasi/qris.png'), $slide['gambar']);
+        $this->assertContains(media_url('donasi/qris.png'), $this->get('/id/jam-digital')->viewData('asetOffline'));
     }
 
     public function test_every_font_option_has_its_files(): void

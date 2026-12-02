@@ -36,3 +36,6 @@ Thumbs.db
 /docker/secrets/
 /docker/backups/
 /docker/reports/
+
+# Mockup desain dari pemilik (referensi lokal, tidak di-commit)
+/mockup_ui/

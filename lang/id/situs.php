@@ -46,6 +46,8 @@ return [
         'bagikan' => 'Bagikan ke WhatsApp',
         'kembali' => 'Kembali ke',
         'daftar' => 'Daftar',
+        'perbesar' => 'Klik untuk memperbesar gambar',
+        'tutup' => 'Tutup',
     ],
     'donasi' => [
         'judul' => 'Donasi',
@@ -85,6 +87,13 @@ return [
         'offline' => 'Offline · menampilkan data terakhir',
         'layar_penuh' => 'Layar penuh',
         'keluar_layar_penuh' => 'Keluar layar penuh',
+        'info_masjid' => 'Info Masjid',
+        'berikutnya' => 'Berikutnya',
+        'infak' => 'Infak & Donasi',
+        'scan_qris' => 'Scan QRIS untuk berinfak',
+        'satuan_jam' => 'Jam',
+        'satuan_menit' => 'Menit',
+        'satuan_detik' => 'Detik',
         // Urutan mengikuti JavaScript/Carbon: indeks 0 = hari Ahad (Minggu).
         'hari' => ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'],
         // Nama bulan Hijriah (urutan 1–12), dipakai menggantikan nama bawaan browser.

@@ -5,3 +5,4 @@ https://openfontlicense.org
 Poppins (Indian Type Foundry) · Montserrat (Julieta Ulanovsky dkk.) · Rubik (Hubert & Fischer)
 Oswald (Vernon Adams dkk.) · Bebas Neue (Dharma Type) · Orbitron (Matt McInerney)
 Share Tech Mono (Carrois Apostrophe) · Lexend (Bonnie Shaver-Troup, Thomas Jockin dkk.)
+Playfair Display (Claus Eggers Sørensen)

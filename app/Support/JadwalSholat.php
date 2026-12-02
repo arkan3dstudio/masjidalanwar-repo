@@ -27,7 +27,7 @@ class JadwalSholat
     /**
      * Pengaturan bawaan, dipakai untuk isian yang belum disimpan admin.
      *
-     * @return array{jadwal_teks: string, iqamah: array<string, int>, imsak_menit: int, durasi_adzan: int, durasi_sholat: int, koreksi_hijriah: int, format_24_jam: bool, bunyi_beep: bool, beep_volume: int, beep_lama: int, beep_hitung_mundur: int, jaga_layar: bool, tema_warna: string, warna_utama: string, warna_aksen: string, font_teks: string, font_jam: string, slide_konten: bool, kategori_slide: list<string>, jumlah_slide: int, durasi_slide: int, latar: list<string>, ganti_latar: int, gelap_latar: int, muat_ulang_jam: int, teks_berjalan: list<array<string, mixed>>, pesan: list<array<string, mixed>>, jumat_aktif: bool, jumat_tanpa_iqamah: bool, jumat_durasi_penanda: int, jumat_durasi_khutbah: int, jumat_pesan_khutbah: array<string, string>, jumat_petugas: array<string, ?string>, jumat_jadwal: list<array<string, mixed>>}
+     * @return array{jadwal_teks: string, iqamah: array<string, int>, imsak_menit: int, durasi_adzan: int, durasi_sholat: int, koreksi_hijriah: int, format_24_jam: bool, bunyi_beep: bool, beep_volume: int, beep_lama: int, beep_hitung_mundur: int, jaga_layar: bool, gaya_tampilan: string, subjudul: array<string, string>, label_zona: string, slide_qris: bool, tema_situs: bool, lapisan_latar: string, buram_latar: int, tema_warna: string, warna_utama: string, warna_aksen: string, font_teks: string, font_jam: string, slide_konten: bool, kategori_slide: list<string>, jumlah_slide: int, durasi_slide: int, latar: list<string>, ganti_latar: int, gelap_latar: int, muat_ulang_jam: int, teks_berjalan: list<array<string, mixed>>, pesan: list<array<string, mixed>>, jumat_aktif: bool, jumat_tanpa_iqamah: bool, jumat_durasi_penanda: int, jumat_durasi_khutbah: int, jumat_pesan_khutbah: array<string, string>, jumat_petugas: array<string, ?string>, jumat_jadwal: list<array<string, mixed>>}
      */
     public static function bawaan(): array
     {
@@ -44,6 +44,13 @@ class JadwalSholat
             'beep_lama' => 3,
             'beep_hitung_mundur' => 10,
             'jaga_layar' => true,
+            'gaya_tampilan' => 'klasik',
+            'subjudul' => ['id' => '', 'en' => ''],
+            'label_zona' => 'WIB',
+            'slide_qris' => false,
+            'tema_situs' => false,
+            'lapisan_latar' => 'gelap',
+            'buram_latar' => 0,
             'tema_warna' => 'zamrud',
             'warna_utama' => '#0a4f3c',
             'warna_aksen' => '#c9a24a',
@@ -111,8 +118,14 @@ class JadwalSholat
      */
     public static function pengaturan(): array
     {
-        $tersimpan = array_filter(Setting::ambil(self::KUNCI), fn (mixed $nilai): bool => $nilai !== null);
+        $mentah = Setting::ambil(self::KUNCI);
+        $tersimpan = array_filter($mentah, fn (mixed $nilai): bool => $nilai !== null);
         $pengaturan = array_replace(self::bawaan(), $tersimpan);
+
+        // Label zona yang sengaja dikosongkan admin = disembunyikan, bukan kembali ke "WIB".
+        if (array_key_exists('label_zona', $mentah) && $mentah['label_zona'] === null) {
+            $pengaturan['label_zona'] = '';
+        }
         $pengaturan['iqamah'] = array_replace(self::bawaan()['iqamah'], array_filter((array) ($tersimpan['iqamah'] ?? []), 'is_numeric'));
 
         return $pengaturan;
@@ -196,7 +209,7 @@ class JadwalSholat
      * Data yang disisipkan ke halaman untuk dijalankan di browser (tanpa API).
      * Dengan $sekitar, jadwal dibatasi ke tanggal itu dan besoknya (cukup untuk widget beranda).
      *
-     * @return array{jadwal: array<string, array<string, string>>, iqamah: array<string, int>, imsakMenit: int, durasiAdzan: int, durasiSholat: int, koreksiHijriah: int, format24: bool, beep: bool, volumeBeep: float, lamaBeep: int, hitungMundurBeep: int, jagaLayar: bool, durasiSlide: int, muatUlangJam: int, latar: list<string>, gantiLatar: int, gelapLatar: int, locale: string, hari: list<string>, bulanHijriah: list<string>, akhiranHijriah: string, jumat: array<string, mixed>, label: array<string, string>}
+     * @return array{jadwal: array<string, array<string, string>>, iqamah: array<string, int>, imsakMenit: int, durasiAdzan: int, durasiSholat: int, koreksiHijriah: int, format24: bool, beep: bool, volumeBeep: float, lamaBeep: int, hitungMundurBeep: int, jagaLayar: bool, durasiSlide: int, muatUlangJam: int, latar: list<string>, gantiLatar: int, gelapLatar: int, buramLatar: int, locale: string, hari: list<string>, bulanHijriah: list<string>, akhiranHijriah: string, jumat: array<string, mixed>, label: array<string, string>}
      */
     public static function dataTampilan(?CarbonInterface $sekitar = null): array
     {
@@ -226,6 +239,7 @@ class JadwalSholat
             'latar' => array_values(array_filter(array_map(media_url(...), (array) $pengaturan['latar']))),
             'gantiLatar' => max(10, (int) $pengaturan['ganti_latar']),
             'gelapLatar' => min(90, max(0, (int) $pengaturan['gelap_latar'])),
+            'buramLatar' => min(20, max(0, (int) $pengaturan['buram_latar'])),
             'locale' => app()->getLocale() === 'en' ? 'en-GB' : 'id-ID',
             'hari' => __('situs.jam.hari'),
             'bulanHijriah' => __('situs.jam.bulan_hijriah'),
@@ -240,6 +254,9 @@ class JadwalSholat
                 'jumat_tiba' => __('situs.jam.jumat.tiba'),
                 'khutbah' => __('situs.jam.jumat.khutbah'),
                 'jumat_judul' => __('situs.jam.jumat.judul'),
+                'jam_label' => __('situs.jam.satuan_jam'),
+                'menit_label' => __('situs.jam.satuan_menit'),
+                'detik_label' => __('situs.jam.satuan_detik'),
                 'khatib' => __('situs.jam.jumat.khatib'),
                 'imam' => __('situs.jam.jumat.imam'),
                 'muadzin' => __('situs.jam.jumat.muadzin'),

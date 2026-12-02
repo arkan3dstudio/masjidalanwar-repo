@@ -368,6 +368,37 @@ export default (konfigurasi) => ({
     },
 
     /** Slide yang diputar: pada hari Jumat, kartu petugas Jumat menjadi slide pertama. */
+    // --- Desain 1–10 (slide memakai indeksSlide/slidesTampil yang sama dengan Klasik) ------------
+
+    /** Sisa waktu fase sekarang dipecah: [{nilai: '04', label: 'Jam'}, menit, detik]. */
+    get bagianSisa() {
+        const total = Math.max(0, Math.ceil(this.fase.sisa / 1000));
+        return [
+            { nilai: dua(Math.floor(total / 3600)), label: this.label.jam_label },
+            { nilai: dua(Math.floor((total % 3600) / 60)), label: this.label.menit_label },
+            { nilai: dua(total % 60), label: this.label.detik_label },
+        ];
+    },
+
+    /** Posisi "sekarang" di garis waktu Imsak→Isya (0–100%), titik waktu berjarak sama (Desain 9). */
+    get progresGaris() {
+        const hari = this.hariIni;
+        if (!hari) {
+            return 0;
+        }
+        const t = this.sekarang.getTime();
+        const waktu = URUTAN.map((n) => hari[n].getTime());
+        if (t <= waktu[0]) {
+            return 0;
+        }
+        if (t >= waktu[waktu.length - 1]) {
+            return 100;
+        }
+        const i = waktu.findIndex((w) => w > t);
+        const bagian = (t - waktu[i - 1]) / (waktu[i] - waktu[i - 1]);
+        return ((i - 1 + bagian) / (waktu.length - 1)) * 100;
+    },
+
     get slidesTampil() {
         const petugas = this.petugasJumat;
         return petugas ? [{ jenis: 'jumat', poster: false, petugas }, ...this.slides] : this.slides;

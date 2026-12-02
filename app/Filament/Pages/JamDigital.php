@@ -135,6 +135,18 @@ class JamDigital extends HalamanPengaturan
                 ]),
 
                 Tab::make('Font & warna')->schema([
+                    Select::make('gaya_tampilan')->label('Gaya tampilan layar')
+                        ->options(TampilanJam::pilihanGaya())->required()->live()
+                        ->helperText('Klasik = desain awal. Desain 1–10 = tata letak dari mockup; semua fitur Klasik tetap (slide poster & pesan, tema warna, font, latar sebagai foto masjid). Otomatis menyesuaikan TV tegak (portrait).'),
+                    Grid::make(2)->schema([
+                        Kolom::duaBahasa('Subjudul di bawah nama masjid', fn (string $l) => TextInput::make("subjudul.{$l}")
+                            ->placeholder('Mis. Tegal Sari Mandala III, Medan')->maxLength(80)),
+                        TextInput::make('label_zona')->label('Label zona waktu')->maxLength(6)
+                            ->placeholder('WIB')->helperText('Tampil di samping jam. Kosongkan untuk menyembunyikan.')
+                            ->dehydrateStateUsing(fn (?string $state): string => trim((string) $state)),
+                    ])->visible(fn (Get $get): bool => $get('gaya_tampilan') !== 'klasik'),
+                    Toggle::make('slide_qris')->label('Tampilkan gambar QRIS Infak & Donasi sebagai slide')
+                        ->helperText('Gambar QRIS diambil dari menu Donasi. Berlaku untuk semua gaya tampilan.'),
                     Grid::make(2)->schema([
                         Select::make('font_teks')->label('Font teks')
                             ->options(TampilanJam::pilihanFont())->required()
@@ -153,6 +165,8 @@ class JamDigital extends HalamanPengaturan
                             ->regex('/^#[0-9a-fA-F]{6}$/')
                             ->visible(fn (Get $get): bool => $get('tema_warna') === 'kustom'),
                     ]),
+                    Toggle::make('tema_situs')->label('Website ikut tema warna ini')
+                        ->helperText('Warna seluruh halaman website (beranda, berita, donasi, dll.) ikut tema di atas. Mati = website tetap hijau zamrud.'),
                     Text::make('Semua font gratis (SIL Open Font License) dan tersimpan di server sendiri, jadi tetap tampil saat offline. Warna gelap untuk layar adzan/iqamah dan warna muda untuk angka hitung mundur dibuat otomatis dari tema. Setelah menyimpan, layar TV ikut berubah dalam ± 5 menit (atau muat ulang layar).'),
                 ]),
 
@@ -183,9 +197,17 @@ class JamDigital extends HalamanPengaturan
                     Grid::make(2)->schema([
                         TextInput::make('ganti_latar')->label('Ganti gambar latar tiap')->suffix('detik')
                             ->numeric()->minValue(10)->maxValue(3600)->required(),
-                        Select::make('gelap_latar')->label('Lapisan gelap di atas gambar')
-                            ->options(['0' => 'Tanpa (0%)', '30' => 'Tipis (30%)', '45' => 'Sedang (45%)', '60' => 'Gelap (60%)', '75' => 'Sangat gelap (75%)'])
+                        Select::make('gelap_latar')->label('Kepekatan lapisan di atas gambar')
+                            ->options(['0' => 'Tanpa (0%)', '15' => 'Sangat tipis (15%)', '30' => 'Tipis (30%)', '45' => 'Sedang (45%)', '60' => 'Pekat (60%)', '75' => 'Sangat pekat (75%)', '90' => 'Hampir penuh (90%)'])
                             ->helperText('Agar jam dan tulisan tetap mudah dibaca.')
+                            ->required(),
+                        Select::make('buram_latar')->label('Buramkan gambar')
+                            ->options(['0' => 'Tidak', '2' => 'Sedikit', '4' => 'Sedang', '8' => 'Buram', '14' => 'Sangat buram'])
+                            ->helperText('Gambar dibuat buram agar tulisan menonjol. TV lama bisa terasa lebih berat.')
+                            ->required(),
+                        Select::make('lapisan_latar')->label('Warna lapisan (Desain 1–10)')
+                            ->options(['gelap' => 'Gelap / kehitaman seperti Klasik (tulisan putih)', 'desain' => 'Warna latar desain (desain terang tetap terang)'])
+                            ->helperText('Klasik selalu memakai lapisan gelap.')
                             ->required(),
                     ]),
                 ]),

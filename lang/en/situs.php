@@ -45,6 +45,8 @@ return [
         'bagikan' => 'Share on WhatsApp',
         'kembali' => 'Back to',
         'daftar' => 'Register',
+        'perbesar' => 'Click to enlarge image',
+        'tutup' => 'Close',
     ],
     'donasi' => [
         'judul' => 'Donate',
@@ -84,6 +86,13 @@ return [
         'offline' => 'Offline · showing last saved data',
         'layar_penuh' => 'Full screen',
         'keluar_layar_penuh' => 'Exit full screen',
+        'info_masjid' => 'Mosque Info',
+        'berikutnya' => 'Next',
+        'infak' => 'Infaq & Donation',
+        'scan_qris' => 'Scan the QRIS code to donate',
+        'satuan_jam' => 'Hours',
+        'satuan_menit' => 'Minutes',
+        'satuan_detik' => 'Seconds',
         'hari' => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
         'bulan_hijriah' => [
             'Muharram', 'Safar', "Rabi' al-Awwal", "Rabi' al-Akhir", 'Jumada al-Ula', 'Jumada al-Akhirah',

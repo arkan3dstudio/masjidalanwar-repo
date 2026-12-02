@@ -9,6 +9,10 @@
     <link rel="icon" type="image/png" sizes="96x96" href="{{ \App\Support\Situs::asetBerversi('favicon-96.png') }}">
     <meta name="robots" content="noindex">
     @vite(['resources/css/app.css'])
+    @if ($temaSitus = \App\Support\TampilanJam::temaSitus())
+        {{-- Warna website ikut tema Jam Digital (Admin → Jam Digital → Font & warna) --}}
+        <style>body { {!! $temaSitus['variabel'] !!} }</style>
+    @endif
 </head>
 <body class="font-sans">
     <div class="container-page flex min-h-screen flex-col items-center justify-center py-20 text-center">

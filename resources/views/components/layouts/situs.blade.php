@@ -32,10 +32,14 @@
     @if ($gambar)
         <meta property="og:image" content="{{ url($gambar) }}">
     @endif
-    <meta name="theme-color" content="#0b6249">
+    <meta name="theme-color" content="{{ \App\Support\TampilanJam::temaSitus()['warnaTema'] ?? '#0b6249' }}">
 
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @if ($temaSitus = \App\Support\TampilanJam::temaSitus())
+        {{-- Warna website ikut tema Jam Digital (Admin → Jam Digital → Font & warna) --}}
+        <style>body { {!! $temaSitus['variabel'] !!} }</style>
+    @endif
 </head>
 <body class="flex min-h-screen flex-col font-sans">
     <x-header />
