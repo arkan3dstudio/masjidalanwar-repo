@@ -9,6 +9,7 @@ use App\Models\Informasi;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\JadwalSholat;
+use App\Support\LaporanKas;
 use App\Support\TampilanJam;
 use Database\Seeders\JamDigitalSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -259,6 +260,75 @@ class JamDigitalTest extends TestCase
         $this->assertSame('desain_4', $respons->viewData('gaya')['gaya']);
     }
 
+    public function test_imsak_and_sunrise_can_be_hidden_from_schedule(): void
+    {
+        $this->seed(JamDigitalSeeder::class);
+
+        $this->assertSame(['imsak', 'subuh', 'terbit', 'dzuhur', 'ashar', 'maghrib', 'isya'], JadwalSholat::dataTampilan()['waktuTampil']);
+
+        Setting::simpan(JadwalSholat::KUNCI, [...Setting::ambil(JadwalSholat::KUNCI), 'tampil_imsak' => false, 'tampil_terbit' => false]);
+
+        $this->assertSame(['subuh', 'dzuhur', 'ashar', 'maghrib', 'isya'], JadwalSholat::dataTampilan()['waktuTampil']);
+        $this->get('/id/jam-digital')->assertOk()->assertSee('--n-jadwal', false);
+    }
+
+    public function test_ramadhan_and_dim_schedule_settings_are_sanitized(): void
+    {
+        Setting::simpan(JadwalSholat::KUNCI, [
+            'ramadhan_mode' => 'aneh',
+            'ramadhan_sahur_menit' => 999,
+            'ramadhan_tarawih' => ['id' => "Ba'da Isya · 11 rakaat"],
+            'redup_jadwal' => [
+                ['mulai' => '22:00', 'selesai' => '03:30', 'tingkat' => 100, 'hari' => ['5', '9']],
+                ['mulai' => '13:00:00', 'selesai' => '14:30:00', 'tingkat' => 10, 'hari' => []],
+                ['mulai' => '25:00', 'selesai' => '03:00'],
+                ['mulai' => '08:00', 'selesai' => '08:00'],
+            ],
+        ]);
+
+        $data = JadwalSholat::dataTampilan();
+
+        $this->assertSame(['mode' => 'otomatis', 'sahurMenit' => 180, 'beepImsak' => true, 'tarawih' => "Ba'da Isya · 11 rakaat"], $data['ramadhan']);
+        $this->assertSame([
+            ['mulai' => 1320, 'selesai' => 210, 'tingkat' => 100, 'hari' => [5]],
+            ['mulai' => 780, 'selesai' => 870, 'tingkat' => 30, 'hari' => []],
+        ], $data['redup']);
+        $this->assertSame('Berbuka', $data['label']['berbuka']);
+    }
+
+    public function test_cash_report_slide_totals_and_groups_extra_rows(): void
+    {
+        $this->seed(JamDigitalSeeder::class);
+        $this->get('/id/jam-digital')->assertOk()->assertDontSee('Laporan Kas Masjid');
+
+        Setting::simpan(JadwalSholat::KUNCI, [
+            ...Setting::ambil(JadwalSholat::KUNCI),
+            'kas_aktif' => true,
+            'kas_periode' => 'Jumat, 18 Desember 2026',
+            'kas_saldo_awal' => 1000000,
+            'kas_pemasukan' => [
+                ['keterangan' => 'Kotak Jumat', 'jumlah' => 2500000],
+                ['keterangan' => 'Transfer', 'jumlah' => '300.000'],
+                ['keterangan' => 'Infaq A', 'jumlah' => 100000],
+                ['keterangan' => 'Infaq B', 'jumlah' => 50000],
+                ['keterangan' => 'Infaq C', 'jumlah' => 25000],
+                ['keterangan' => 'Kosong', 'jumlah' => 0],
+            ],
+            'kas_pengeluaran' => [['keterangan' => 'Listrik', 'jumlah' => 450000]],
+        ]);
+
+        $respons = $this->get('/id/jam-digital')->assertOk();
+        $kas = collect($respons->viewData('slides'))->firstWhere('jenis', 'kas');
+
+        $this->assertSame('Laporan Kas Masjid', $kas['judul']);
+        $this->assertSame('Jumat, 18 Desember 2026', $kas['keterangan']);
+        $this->assertSame('Rp 2.975.000', $kas['kas']['totalMasuk']);
+        $this->assertSame('Rp 3.525.000', $kas['kas']['saldoAkhir']);
+        $this->assertCount(4, $kas['kas']['pemasukan']);
+        $this->assertSame(['keterangan' => 'Lainnya', 'jumlah' => 'Rp 75.000'], $kas['kas']['pemasukan'][3]);
+        $this->assertSame('-Rp 50.000', LaporanKas::rupiah(-50000));
+    }
+
     public function test_emptied_zone_label_stays_hidden_instead_of_default(): void
     {
         $this->seed(JamDigitalSeeder::class);
@@ -415,6 +485,22 @@ class JamDigitalTest extends TestCase
 
         Setting::lupakan();
         $this->assertSame('Ustadz Jumat', JadwalSholat::dataTampilan()['jumat']['jadwal']['2026-12-04']['khatib']);
+    }
+
+    public function test_admin_saves_dim_schedule_and_cash_rows(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        Livewire::test(JamDigital::class)
+            ->set('data.redup_jadwal', [['mulai' => '22:00', 'selesai' => '03:30', 'tingkat' => 85, 'hari' => []]])
+            ->set('data.kas_aktif', true)
+            ->set('data.kas_pemasukan', [['keterangan' => 'Kotak Jumat', 'jumlah' => 500000]])
+            ->call('simpan')
+            ->assertHasNoFormErrors();
+
+        Setting::lupakan();
+        $this->assertSame([['mulai' => 1320, 'selesai' => 210, 'tingkat' => 85, 'hari' => []]], JadwalSholat::dataTampilan()['redup']);
+        $this->assertSame('Rp 500.000', LaporanKas::slide(JadwalSholat::pengaturan())['kas']['totalMasuk']);
     }
 
     public function test_version_endpoint_matches_page_and_changes_when_content_changes(): void

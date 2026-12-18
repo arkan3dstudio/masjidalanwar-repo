@@ -1,5 +1,5 @@
 {{--
-    7 waktu sholat (fitur Klasik: sorotan waktu berikutnya, info iqamah), tanpa ikon agar angka besar, dalam beberapa model:
+    5–7 waktu sholat (Imsak/Terbit bisa disembunyikan admin; fitur Klasik: sorotan waktu berikutnya, info iqamah), tanpa ikon agar angka besar, dalam beberapa model:
     bilah (satu bilah) | kotak (kotak terpisah) | pil (kapsul ringkas) | lengkung (kartu berpuncak kubah) |
     daftar (baris tegak, untuk panel samping) | garis (garis waktu + progres hari ini) | ubin (petak 4×2).
     Portrait: baris tegak rata tinggi (garis: dengan garis tegak; ubin: 2 kolom).
@@ -11,18 +11,26 @@
     $sorotSel = $sorotSel ?? $sorot;
     $sel = $model === 'bilah' ? $kartuPortrait : $kartuSel;
     $ringkas = $ringkas ?? false; // sel sempit (mis. desain 10): angka lebih kecil, tanpa info iqamah
+    // Jumlah kolom/baris = jumlah waktu yang tampil (5–7; Imsak muncul lagi saat Ramadhan), lewat
+    // variabel CSS --n-jadwal (diisi Alpine) dan --n-ubin (= setengahnya, dibulatkan ke atas).
+    $kolom = 'grid-cols-[repeat(var(--n-jadwal,7),minmax(0,1fr))]';
+    $baris = 'grid-rows-[repeat(var(--n-jadwal,7),minmax(0,1fr))]';
+    $barisPortrait = 'portrait:grid-rows-[repeat(var(--n-jadwal,7),minmax(0,1fr))]';
+    $ubin = 'grid-cols-[repeat(var(--n-ubin,4),minmax(0,1fr))] grid-rows-2';
+    $variabel = "{ '--n-jadwal': daftar.length || 7, '--n-ubin': Math.ceil((daftar.length || 7) / 2) }";
 @endphp
 
 @if ($model === 'garis')
-    <section class="relative z-10 {{ $kelas ?? 'mx-[3vw] mb-[1vw]' }} rounded-[1.6vw] px-[1vw] pb-[0.8vw] pt-[1vw] {{ $kartu }} portrait:min-h-0 portrait:flex-1 portrait:px-[4vw] portrait:py-[1vh]">
+    <section :style="{{ $variabel }}" class="relative z-10 {{ $kelas ?? 'mx-[3vw] mb-[1vw]' }} rounded-[1.6vw] px-[1vw] pb-[0.8vw] pt-[1vw] {{ $kartu }} portrait:min-h-0 portrait:flex-1 portrait:px-[4vw] portrait:py-[1vh]">
         {{-- Garis + progres (landscape: mendatar; portrait: tegak) --}}
-        <div class="absolute left-[7.14%] right-[7.14%] top-[4.4vw] h-[0.45vw] rounded-full bg-black/10 portrait:hidden">
+        <div class="absolute top-[4.4vw] h-[0.45vw] rounded-full bg-black/10 portrait:hidden"
+             :style="{ left: `${50 / (daftar.length || 7)}%`, right: `${50 / (daftar.length || 7)}%` }">
             <div class="h-full rounded-full bg-gold-500" :style="`width: ${progresGaris}%`"></div>
         </div>
         <div class="absolute bottom-[4%] left-[7.3vw] top-[4%] hidden w-[1vw] rounded-full bg-black/10 portrait:block">
             <div class="w-full rounded-full bg-gold-500" :style="`height: ${progresGaris}%`"></div>
         </div>
-        <div class="relative grid grid-cols-7 portrait:h-full portrait:grid-cols-1 portrait:grid-rows-7">
+        <div class="relative grid {{ $kolom }} portrait:h-full portrait:grid-cols-1 {{ $barisPortrait }}">
             <template x-for="w in daftar" :key="w.nama">
                 <div class="flex flex-col items-center text-center portrait:flex-row portrait:gap-[4vw] portrait:text-left">
                     <p class="flex h-[2.4vw] items-center text-[1.5vw] font-semibold portrait:order-2 portrait:h-auto portrait:flex-1 portrait:text-[3.8vw]" x-text="w.label"></p>
@@ -36,16 +44,16 @@
         </div>
     </section>
 @else
-    <section @class([
+    <section :style="{{ $variabel }}" @class([
         'relative z-10 grid',
         $kelas ?? 'mx-[3vw] mb-[1vw]',
         'portrait:min-h-0 portrait:flex-1 portrait:gap-[0.6vh]',
-        'grid-cols-7 portrait:grid-cols-1 portrait:grid-rows-7' => in_array($model, ['bilah', 'kotak', 'pil', 'lengkung'], true),
+        $kolom.' portrait:grid-cols-1 '.$barisPortrait => in_array($model, ['bilah', 'kotak', 'pil', 'lengkung'], true),
         'gap-[0.4vw] rounded-[1.6vw] p-[0.5vw] portrait:rounded-none portrait:bg-transparent portrait:p-0 portrait:shadow-none portrait:ring-0 '.$kartu => $model === 'bilah',
         'gap-[0.8vw]' => in_array($model, ['kotak', 'lengkung'], true),
         'gap-[0.6vw]' => $model === 'pil',
-        'grid-rows-7 gap-[0.6vw]' => $model === 'daftar',
-        'grid-cols-4 grid-rows-2 gap-[0.8vw] portrait:grid-cols-1 portrait:grid-rows-7' => $model === 'ubin',
+        $baris.' gap-[0.6vw]' => $model === 'daftar',
+        $ubin.' gap-[0.8vw] portrait:grid-cols-1 '.$barisPortrait => $model === 'ubin',
     ])>
         <template x-for="w in daftar" :key="w.nama">
             <div @class([

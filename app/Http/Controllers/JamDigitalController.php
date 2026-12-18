@@ -6,6 +6,7 @@ use App\Enums\Kategori;
 use App\Models\Informasi;
 use App\Models\Setting;
 use App\Support\JadwalSholat;
+use App\Support\LaporanKas;
 use App\Support\Situs;
 use App\Support\TampilanJam;
 use Illuminate\Contracts\View\View;
@@ -85,7 +86,12 @@ class JamDigitalController extends Controller
             'gaya' => TampilanJam::gaya($pengaturan),
             'subjudul' => tr($pengaturan['subjudul'] ?? null),
             'labelZona' => (string) ($pengaturan['label_zona'] ?? ''),
-            'slides' => [...$this->slidePesan($pengaturan), ...$this->slideKonten($pengaturan), ...$this->slideQris($pengaturan)],
+            'slides' => array_values(array_filter([
+                ...$this->slidePesan($pengaturan),
+                ...$this->slideKonten($pengaturan),
+                ...$this->slideQris($pengaturan),
+                LaporanKas::slide($pengaturan),
+            ])),
             'teksBerjalan' => collect($pengaturan['teks_berjalan'])
                 ->map(fn (array $baris): ?string => tr($baris['teks'] ?? null))
                 ->filter()

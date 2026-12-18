@@ -19,7 +19,7 @@
                     </p>
                 </div>
 
-                <ul class="grid flex-1 grid-cols-4 gap-2 sm:grid-cols-7">
+                <ul class="grid flex-1 grid-cols-4 gap-2 sm:grid-cols-[repeat(var(--n-jadwal,7),minmax(0,1fr))]" :style="{ '--n-jadwal': daftar.length || 7 }">
                     <template x-for="w in daftar" :key="w.nama">
                         <li class="rounded-xl px-2 py-3 text-center transition"
                             :class="{ 'bg-gold-500 text-brand-900 shadow-lg': w.berikutnya, 'bg-black/25': !w.berikutnya }">

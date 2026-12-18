@@ -107,12 +107,12 @@
                                 <img :src="slide.gambar" :alt="slide.judul ?? ''" decoding="async"
                                      class="max-h-[54vh] w-auto max-w-full rounded-[1.2vw] object-contain shadow-2xl ring-1 ring-gold-500/30 portrait:h-full portrait:max-h-full portrait:rounded-[2.4vw]">
                             </template>
-                            {{-- Hari Jumat: kartu petugas (khatib, imam, muadzin, tema) --}}
-                            <template x-if="slide.jenis === 'jumat'">
+                            {{-- Kartu baris: petugas Jumat (hari Jumat) / Ramadhan (tanggal, imsak, berbuka, tarawih) --}}
+                            <template x-if="slide.jenis === 'jumat' || slide.jenis === 'ramadhan'">
                                 <article class="w-full rounded-[1.5vw] bg-black/40 p-[2vw] shadow-2xl ring-2 ring-gold-500/60 portrait:rounded-[3vw] portrait:p-[4vw]">
-                                    <p class="mb-[1vw] inline-block rounded-full bg-gold-500 px-[1.2vw] py-[0.3vw] text-[1.3vw] font-bold uppercase tracking-wide text-brand-900 portrait:px-[3vw] portrait:text-[3vw]" x-text="label.jumat_judul"></p>
+                                    <p class="mb-[1vw] inline-block rounded-full bg-gold-500 px-[1.2vw] py-[0.3vw] text-[1.3vw] font-bold uppercase tracking-wide text-brand-900 portrait:px-[3vw] portrait:text-[3vw]" x-text="slide.judul"></p>
                                     <dl class="space-y-[0.9vw]">
-                                        <template x-for="baris in slide.petugas" :key="baris.label">
+                                        <template x-for="baris in slide.baris" :key="baris.label">
                                             <div>
                                                 <dt class="text-[1.2vw] uppercase tracking-wide text-gold-300 portrait:text-[2.8vw]" x-text="baris.label"></dt>
                                                 <dd class="text-[2.2vw] font-bold leading-tight text-white portrait:text-[4.6vw]" x-text="baris.nilai"></dd>
@@ -122,7 +122,13 @@
                                 </article>
                             </template>
                             {{-- Pesan admin / konten tanpa gambar: kartu teks --}}
-                            <template x-if="!slide.poster && slide.jenis !== 'jumat'">
+                            {{-- Laporan kas --}}
+                            <template x-if="slide.jenis === 'kas'">
+                                <article class="flex max-h-full w-full flex-col overflow-hidden rounded-[1.5vw] bg-black/40 p-[1.6vw] shadow-2xl ring-2 ring-gold-500/60 portrait:rounded-[3vw] portrait:p-[2.6vw]">
+                                    @include('jam-digital.bagian.kas', ['aksenTeks' => 'text-gold-300', 'sorot' => 'bg-gold-500 text-brand-900', 'garis' => 'border-white/20'])
+                                </article>
+                            </template>
+                            <template x-if="!slide.poster && !['jumat', 'ramadhan', 'kas'].includes(slide.jenis)">
                                 <article class="max-h-full w-full overflow-hidden rounded-[1.5vw] bg-black/30 p-[1.8vw] shadow-2xl ring-1 ring-gold-500/30 portrait:rounded-[3vw] portrait:p-[4vw]">
                                     <p x-show="slide.label" x-text="slide.label"
                                        class="mb-[0.6vw] inline-block rounded-full bg-gold-500 px-[1vw] py-[0.2vw] text-[1.1vw] font-semibold uppercase tracking-wide text-brand-900 portrait:px-[3vw] portrait:text-[2.8vw]"></p>
@@ -137,7 +143,7 @@
             </main>
 
             {{-- Baris jadwal sholat --}}
-            <section class="grid grid-cols-7 gap-[1vw] px-[3vw] pb-[1.5vw] portrait:grid-cols-1 portrait:gap-[0.5vh] portrait:pb-[1vh]">
+            <section :style="{ '--n-jadwal': daftar.length || 7 }" class="grid grid-cols-[repeat(var(--n-jadwal,7),minmax(0,1fr))] gap-[1vw] px-[3vw] pb-[1.5vw] portrait:grid-cols-1 portrait:gap-[0.5vh] portrait:pb-[1vh]">
                 <template x-for="w in daftar" :key="w.nama">
                     <div class="rounded-[1.2vw] px-[0.5vw] py-[1vw] text-center transition portrait:flex portrait:min-h-0 portrait:items-center portrait:gap-[3vw] portrait:rounded-[2.4vw] portrait:px-[5vw] portrait:py-[0.3vh] portrait:text-left"
                          :class="{ 'bg-gold-500 text-brand-900 shadow-xl scale-105 portrait:scale-100': w.berikutnya, 'bg-black/30': !w.berikutnya }">
@@ -151,8 +157,9 @@
     </template>
 
     {{-- Bawah: teks berjalan --}}
-    <footer class="overflow-hidden bg-brand-900 py-[0.8vw] text-[1.8vw] text-gold-300 portrait:py-[1vh] portrait:text-[4vw]" x-show="teksBerjalan.length">
-        <span class="teks-berjalan" :style="`--durasi: ${Math.max(30, teksBerjalan.join('').length * 0.3)}s`">
+    {{-- Ukuran ±4% tinggi layar (standar jam masjid, terbaca dari shaf belakang); durasi ikut teks agar laju geser tetap nyaman. --}}
+    <footer class="overflow-hidden bg-brand-900 py-[0.7vw] text-[2.4vw] font-medium text-gold-300 portrait:py-[1vh] portrait:text-[4.8vw]" x-show="teksBerjalan.length">
+        <span class="teks-berjalan" :style="`--durasi: ${Math.max(40, teksBerjalan.join('').length * 0.4)}s`">
             <span class="pr-[6vw]" x-text="teksBerjalan.join('   •   ')"></span>
             <span class="pr-[6vw]" aria-hidden="true" x-text="teksBerjalan.join('   •   ')"></span>
         </span>
@@ -196,15 +203,26 @@
         <p class="mt-[3vw] text-[2.4vw] tabular-nums font-jam text-white/70 portrait:mt-[4vh] portrait:text-[6vw]" x-text="jamUtama + ':' + detik"></p>
     </div>
 
-    {{-- Jumat: mode siaga selama khutbah & sholat (redup, pesan khusus) --}}
+    {{-- Jumat: setelah masuk waktu, layar siaga khutbah & sholat dengan hitung mundur besar
+         (sisa "Lama mode siaga" di tab Sholat Jumat), tanpa bunyi. --}}
     <div x-show="fase.nama === 'khutbah'" x-cloak x-transition.opacity.duration.1000ms
-         class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black px-[8vw] text-center">
-        <p class="text-[3.5vw] font-semibold text-white/60 portrait:text-[8vw]" x-text="teksStatus"></p>
-        <p class="mt-[1.5vw] max-w-[70vw] text-[2.2vw] leading-relaxed text-white/45 portrait:mt-[2vh] portrait:max-w-[86vw] portrait:text-[4.8vw]" x-text="jumat.pesanKhutbah"></p>
+         class="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black px-[6vw] text-center"
+         role="timer" :aria-label="teksStatus + ' ' + sisa">
+        <p class="text-[3.6vw] font-bold uppercase tracking-[0.2em] text-gold-300 portrait:text-[7.5vw]" x-text="teksStatus"></p>
+        <p class="mt-[0.5vw] font-jam text-[length:calc(22vw*var(--skala-jam,1))] font-bold leading-none tabular-nums tracking-tight text-white portrait:mt-[1vh] portrait:text-[length:calc(30vw*var(--skala-jam,1))]" x-text="sisa"></p>
+        <p class="mt-[1.5vw] max-w-[78vw] text-[2.3vw] font-medium leading-relaxed text-white/90 portrait:mt-[2vh] portrait:max-w-[88vw] portrait:text-[4.8vw]" x-text="jumat.pesanKhutbah"></p>
         <template x-if="petugasJumat">
-            <p class="mt-[2vw] text-[1.6vw] text-white/35 portrait:mt-[3vh] portrait:text-[3.6vw]" x-text="petugasJumat.filter((b) => b.label !== label.tema).map((b) => b.label + ': ' + b.nilai).join('   •   ')"></p>
+            <p class="mt-[1.5vw] text-[1.7vw] text-gold-300 portrait:mt-[2vh] portrait:text-[3.8vw]" x-text="petugasJumat.filter((b) => b.label !== label.tema).map((b) => b.label + ': ' + b.nilai).join('   •   ')"></p>
         </template>
-        <p class="mt-[3vw] text-[5vw] font-bold tabular-nums font-jam text-white/25 portrait:mt-[5vh] portrait:text-[14vw]" x-text="jamUtama"></p>
+        <p class="mt-[1.5vw] text-[2.4vw] font-semibold tabular-nums font-jam text-white/70 portrait:mt-[2vh] portrait:text-[6vw]" x-text="jamUtama"></p>
+    </div>
+
+    {{-- Layar redup terjadwal (tab "Layar redup"): lapisan hitam di atas tampilan normal; 100 = hitam + jam kecil.
+         pointer-events-none agar klik/remote (mis. mengaktifkan suara) tetap sampai. --}}
+    <div x-show="tingkatRedup > 0" x-cloak x-transition.opacity.duration.2000ms
+         class="pointer-events-none fixed inset-0 z-[35] flex items-center justify-center"
+         :style="{ backgroundColor: `rgba(0, 0, 0, ${tingkatRedup / 100})` }">
+        <p x-show="tingkatRedup >= 100" class="font-jam text-[6vw] font-bold tabular-nums text-white/35 portrait:text-[14vw]" x-text="jamUtama"></p>
     </div>
 
     {{-- Layar redup saat sholat berlangsung --}}

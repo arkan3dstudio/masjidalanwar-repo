@@ -33,6 +33,31 @@ function formatSisa(ms) {
     return jam > 0 ? `${jam}:${dua(menit)}:${dua(detik)}` : `${dua(menit)}:${dua(detik)}`;
 }
 
+/**
+ * Tanggal Hijriah (Umm al-Qura) untuk tanggal Masehi d. Hasil disimpan per tanggal karena dipakai
+ * berkali-kali tiap detik (mode Ramadhan, kartu, header) — penting untuk browser TV yang lambat.
+ */
+const cacheHijriah = { kunci: null, nilai: null };
+function hijriahUntuk(d) {
+    const kunci = `${d.getFullYear()}-${kunciTanggal(d)}`;
+    if (cacheHijriah.kunci !== kunci) {
+        let nilai = null;
+        try {
+            const bagian = Object.fromEntries(
+                new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' })
+                    .formatToParts(d)
+                    .map((p) => [p.type, p.value]),
+            );
+            nilai = { hari: Number(bagian.day), bulan: Number(bagian.month), tahun: Number.parseInt(bagian.year, 10) };
+        } catch {
+            nilai = null;
+        }
+        cacheHijriah.kunci = kunci;
+        cacheHijriah.nilai = nilai;
+    }
+    return cacheHijriah.nilai;
+}
+
 import videoJagaLayar from './video-jaga-layar';
 
 export default (konfigurasi) => ({
@@ -54,6 +79,7 @@ export default (konfigurasi) => ({
     diAplikasi: navigator.userAgent.includes('AlAnwarJamTV'),
     kompresor: null,
     dimuatPada: Date.now(),
+    detakTerakhir: 0,
 
     init() {
         const uji = new URLSearchParams(window.location.search).get('uji');
@@ -280,7 +306,16 @@ export default (konfigurasi) => ({
     },
 
     detak() {
-        this.sekarang = new Date(Date.now() + this.geser);
+        // Penjaga jeda: detak normal tiap 250 ms. Bila selisihnya > 2 menit, halaman sempat dibekukan
+        // (TV hemat daya/screen saver, browser kehabisan memori) → muat ulang agar jam pasti segar lagi.
+        const kini = Date.now();
+        if (this.modeLayar && this.detakTerakhir && kini - this.detakTerakhir > 2 * 60000) {
+            this.detakTerakhir = kini;
+            this.muatUlang();
+            return;
+        }
+        this.detakTerakhir = kini;
+        this.sekarang = new Date(kini + this.geser);
         this.periksaBeep();
         this.periksaMuatUlang();
     },
@@ -314,6 +349,90 @@ export default (konfigurasi) => ({
         return this.sekarang.getDay() === 5;
     },
 
+    /** Waktu yang tampil di baris jadwal (admin bisa menyembunyikan Imsak/Terbit). */
+    get urutanTampil() {
+        return this.waktuTampil?.length ? URUTAN.filter((nama) => this.waktuTampil.includes(nama)) : URUTAN;
+    },
+
+    /** Imsak ditampilkan admin? Bila tidak, info Ramadhan memakai waktu Subuh. */
+    get imsakTampil() {
+        return this.urutanTampil.includes('imsak');
+    },
+
+    // --- Ramadhan -----------------------------------------------------------------------------
+
+    /** Mode Ramadhan: "nyala"/"mati" dari admin, atau "otomatis" = bulan ke-9 kalender Hijriah layar. */
+    get modeRamadhan() {
+        const mode = this.ramadhan?.mode ?? 'mati';
+        if (mode !== 'otomatis') {
+            return mode === 'nyala';
+        }
+        return this.bagianHijriah?.bulan === 9;
+    },
+
+    /** Imsak atau Maghrib berikutnya (hari ini, atau besok bila sudah lewat). */
+    waktuRamadhan(nama) {
+        const hari = this.hariIni;
+        if (hari && hari[nama] > this.sekarang) {
+            return hari[nama];
+        }
+        return this.besok?.[nama] ?? hari?.[nama] ?? null;
+    },
+
+    /** Rentang alarm sahur → Imsak (layar redup ditunda). */
+    get jendelaSahur() {
+        if (!this.modeRamadhan || !this.ramadhan.sahurMenit) {
+            return false;
+        }
+        const imsak = this.waktuRamadhan('imsak');
+        const t = this.sekarang.getTime();
+        return imsak !== null && t < imsak.getTime() && t >= imsak.getTime() - this.ramadhan.sahurMenit * 60000;
+    },
+
+    /** Kartu slide Ramadhan: tanggal Hijriah, Imsak (atau Subuh bila Imsak disembunyikan), Berbuka, info tarawih. */
+    get kartuRamadhan() {
+        if (!this.modeRamadhan || !this.adaJadwal) {
+            return null;
+        }
+        // Imsak disembunyikan admin → kartu menampilkan waktu Subuh.
+        const awal = this.imsakTampil ? 'imsak' : 'subuh';
+        const waktuAwal = this.waktuRamadhan(awal);
+        const maghrib = this.waktuRamadhan('maghrib');
+        const baris = [
+            { label: this.label.tanggal, nilai: this.tanggalHijriah },
+            { label: this.label[awal], nilai: waktuAwal ? this.formatJam(waktuAwal, false) : '-' },
+            { label: this.label.berbuka, nilai: maghrib ? this.formatJam(maghrib, false) : '-' },
+        ];
+        if (this.ramadhan.tarawih) {
+            baris.push({ label: this.label.tarawih, nilai: this.ramadhan.tarawih });
+        }
+        return { jenis: 'ramadhan', poster: false, judul: this.label.ramadhan, baris };
+    },
+
+    // --- Layar redup terjadwal ----------------------------------------------------------------
+
+    /**
+     * Tingkat redup sekarang (0 = tidak redup, 100 = layar hitam + jam kecil). Hanya di fase normal,
+     * tidak dalam 10 menit menjelang adzan, dan tidak saat waktu sahur Ramadhan.
+     */
+    get tingkatRedup() {
+        const f = this.fase;
+        if (!this.redup?.length || f.nama !== 'normal' || this.jendelaSahur) {
+            return 0;
+        }
+        if (SHOLAT.includes(f.waktu) && f.sisa < 10 * 60000) {
+            return 0;
+        }
+        const menit = this.sekarang.getHours() * 60 + this.sekarang.getMinutes();
+        const hari = this.sekarang.getDay();
+        const kemarin = (hari + 6) % 7;
+        const cocok = (r, h) => !r.hari.length || r.hari.includes(h);
+        const aktif = this.redup.filter((r) => (r.mulai < r.selesai
+            ? menit >= r.mulai && menit < r.selesai && cocok(r, hari)
+            : (menit >= r.mulai && cocok(r, hari)) || (menit < r.selesai && cocok(r, kemarin))));
+        return aktif.length ? Math.max(...aktif.map((r) => r.tingkat)) : 0;
+    },
+
     namaWaktu(nama) {
         return nama === 'dzuhur' && this.hariJumat ? this.label.jumat : this.label[nama];
     },
@@ -325,7 +444,7 @@ export default (konfigurasi) => ({
             return [];
         }
         const berikutnya = this.berikutnya?.nama;
-        return URUTAN.map((nama) => ({
+        return this.urutanTampil.map((nama) => ({
             nama,
             label: this.namaWaktu(nama),
             jam: this.formatJam(hari[nama], false),
@@ -335,17 +454,21 @@ export default (konfigurasi) => ({
         }));
     },
 
-    /** Waktu (selain Imsak) berikutnya; setelah Isya → Subuh besok. */
+    /** Waktu berikutnya (Imsak hanya saat Ramadhan); Terbit dilewati bila disembunyikan; setelah Isya → Subuh besok. */
     get berikutnya() {
         const hari = this.hariIni;
         if (!hari) {
             return null;
         }
-        const nama = ['subuh', 'terbit', 'dzuhur', 'ashar', 'maghrib', 'isya'].find((n) => hari[n] > this.sekarang);
+        // Ramadhan: hitung mundur juga menuju Imsak (bila Imsak ditampilkan; bila tidak, langsung Subuh).
+        const pertama = this.modeRamadhan && this.imsakTampil ? 'imsak' : 'subuh';
+        const nama = [pertama, 'subuh', 'terbit', 'dzuhur', 'ashar', 'maghrib', 'isya']
+            .filter((n) => n !== 'terbit' || this.urutanTampil.includes('terbit'))
+            .find((n) => hari[n] > this.sekarang);
         if (nama) {
             return { nama, waktu: hari[nama] };
         }
-        return this.besok ? { nama: 'subuh', waktu: this.besok.subuh } : null;
+        return this.besok ? { nama: pertama, waktu: this.besok[pertama] } : null;
     },
 
     /** Mode Jumat berlaku: hari Jumat, fitur aktif, dan iqamah dilewati. */
@@ -367,7 +490,6 @@ export default (konfigurasi) => ({
         return baris.length ? baris : null;
     },
 
-    /** Slide yang diputar: pada hari Jumat, kartu petugas Jumat menjadi slide pertama. */
     // --- Desain 1–10 (slide memakai indeksSlide/slidesTampil yang sama dengan Klasik) ------------
 
     /** Sisa waktu fase sekarang dipecah: [{nilai: '04', label: 'Jam'}, menit, detik]. */
@@ -380,14 +502,14 @@ export default (konfigurasi) => ({
         ];
     },
 
-    /** Posisi "sekarang" di garis waktu Imsak→Isya (0–100%), titik waktu berjarak sama (Desain 9). */
+    /** Posisi "sekarang" di garis waktu (waktu pertama yang tampil → Isya) (0–100%), titik waktu berjarak sama (Desain 9). */
     get progresGaris() {
         const hari = this.hariIni;
         if (!hari) {
             return 0;
         }
         const t = this.sekarang.getTime();
-        const waktu = URUTAN.map((n) => hari[n].getTime());
+        const waktu = this.urutanTampil.map((n) => hari[n].getTime());
         if (t <= waktu[0]) {
             return 0;
         }
@@ -399,9 +521,16 @@ export default (konfigurasi) => ({
         return ((i - 1 + bagian) / (waktu.length - 1)) * 100;
     },
 
+    /** Slide yang diputar: kartu petugas Jumat (hari Jumat) & kartu Ramadhan menjadi slide pertama. */
     get slidesTampil() {
-        const petugas = this.petugasJumat;
-        return petugas ? [{ jenis: 'jumat', poster: false, petugas }, ...this.slides] : this.slides;
+        const kartu = [];
+        if (this.petugasJumat) {
+            kartu.push({ jenis: 'jumat', poster: false, judul: this.label.jumat_judul, baris: this.petugasJumat });
+        }
+        if (this.kartuRamadhan) {
+            kartu.push(this.kartuRamadhan);
+        }
+        return kartu.length ? [...kartu, ...this.slides] : this.slides;
     },
 
     /** Fase saat ini: {nama: normal|adzan|iqamah|sholat|jumat_tiba|khutbah, waktu, sisa}. */
@@ -450,7 +579,8 @@ export default (konfigurasi) => ({
         if (!f.waktu) {
             return '';
         }
-        const nama = this.namaWaktu(f.waktu);
+        // Ramadhan: "Menuju Berbuka" menggantikan "Menuju Maghrib".
+        const nama = this.modeRamadhan && f.nama === 'normal' && f.waktu === 'maghrib' ? this.label.berbuka : this.namaWaktu(f.waktu);
         if (f.nama === 'jumat_tiba' || f.nama === 'khutbah') {
             return this.label[f.nama];
         }
@@ -491,23 +621,22 @@ export default (konfigurasi) => ({
      * (mis. Kamis setelah Maghrib = malam Jumat). Tanggal Masehi tetap berganti tengah malam.
      */
     get tanggalHijriah() {
+        const h = this.bagianHijriah;
+        if (!h) {
+            return '';
+        }
+        return `${h.hari} ${this.bulanHijriah[h.bulan - 1] ?? h.bulan} ${h.tahun} ${this.akhiranHijriah}`;
+    },
+
+    /** {hari, bulan (1–12), tahun} Hijriah (berganti saat Maghrib, + koreksi), atau null bila browser tak mendukung. */
+    get bagianHijriah() {
         const d = new Date(this.sekarang);
         const maghrib = this.hariIni?.maghrib;
         if (maghrib && this.sekarang >= maghrib) {
             d.setDate(d.getDate() + 1);
         }
         d.setDate(d.getDate() + this.koreksiHijriah);
-        try {
-            const bagian = Object.fromEntries(
-                new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' })
-                    .formatToParts(d)
-                    .map((p) => [p.type, p.value]),
-            );
-            const bulan = this.bulanHijriah[Number(bagian.month) - 1] ?? bagian.month;
-            return `${Number(bagian.day)} ${bulan} ${Number.parseInt(bagian.year, 10)} ${this.akhiranHijriah}`;
-        } catch {
-            return '';
-        }
+        return hijriahUntuk(d);
     },
 
     // --- Suara: beep sintetis (Web Audio), tanpa file MP3 -------------------------------------
@@ -592,6 +721,20 @@ export default (konfigurasi) => ({
             }
         }
 
+        // Ramadhan: alarm sahur (N menit sebelum Imsak) & bunyi Imsak, dalam 5 detik pertama saja
+        // (agar membuka layar setelahnya tidak membunyikan).
+        if (this.modeRamadhan && this.hariIni) {
+            const t = this.sekarang.getTime();
+            const imsak = this.hariIni.imsak.getTime();
+            const tepat = (waktu) => t >= waktu && t < waktu + 5000;
+            if (this.ramadhan.sahurMenit && tepat(imsak - this.ramadhan.sahurMenit * 60000)) {
+                sekali('sahur', () => this.bunyi(3, Math.min(this.lamaBeep, 2), 660));
+            }
+            if (this.ramadhan.beepImsak && tepat(imsak)) {
+                sekali('imsak', () => this.bunyi(2, Math.min(this.lamaBeep, 2), 880));
+            }
+        }
+
         if (sebelumnya === null || sebelumnya === f.nama) {
             return;
         }
@@ -606,13 +749,28 @@ export default (konfigurasi) => ({
         }
     },
 
-    /** Muat ulang berkala untuk mengambil konten terbaru — tidak saat adzan/iqamah/sholat. */
+    /**
+     * Muat ulang berkala (menyegarkan memori browser TV & mengambil konten terbaru) — tidak saat
+     * adzan/iqamah/sholat. Tetap jalan saat offline bila halaman sudah tersimpan di service worker.
+     */
     periksaMuatUlang() {
         if (!this.muatUlangJam || this.fase.nama !== 'normal' || this.geser !== 0) {
             return;
         }
-        if (Date.now() - this.dimuatPada > this.muatUlangJam * 3600000 && navigator.onLine) {
+        if (Date.now() - this.dimuatPada > this.muatUlangJam * 3600000) {
+            this.muatUlang();
+        }
+    },
+
+    /**
+     * Muat ulang hanya bila aman: online, atau offline tetapi halaman tersedia dari cache service worker
+     * (tanpa itu, muat ulang saat offline justru menampilkan halaman error).
+     */
+    muatUlang() {
+        if (navigator.onLine || navigator.serviceWorker?.controller) {
             window.location.reload();
+        } else {
+            this.dimuatPada = Date.now(); // coba lagi pada putaran berikutnya
         }
     },
 });

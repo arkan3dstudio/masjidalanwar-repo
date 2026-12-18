@@ -6,6 +6,7 @@ use App\Enums\Kategori;
 use App\Filament\Support\Kolom;
 use App\Http\Controllers\JamDigitalController;
 use App\Support\JadwalSholat;
+use App\Support\LaporanKas;
 use App\Support\TampilanJam;
 use BackedEnum;
 use Carbon\Carbon;
@@ -15,9 +16,11 @@ use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Tabs;
@@ -86,6 +89,11 @@ class JamDigital extends HalamanPengaturan
                     Text::make(fn (Get $get): string => $this->ringkasanJadwal((string) $get('jadwal_teks')))
                         ->color('neutral'),
                     TextInput::make('imsak_menit')->label('Imsak (menit sebelum Subuh)')->numeric()->minValue(0)->maxValue(30)->required(),
+                    Grid::make(2)->schema([
+                        Toggle::make('tampil_imsak')->label('Tampilkan Imsak di jadwal'),
+                        Toggle::make('tampil_terbit')->label('Tampilkan Terbit di jadwal')
+                            ->helperText('Bila dimatikan, hitung mundur juga melewati Terbit (langsung menuju Dzuhur).'),
+                    ]),
                 ]),
 
                 Tab::make('Iqamah & durasi')->schema([
@@ -285,6 +293,84 @@ class JamDigital extends HalamanPengaturan
                                 TextInput::make('muadzin')->label('Muadzin')->maxLength(80),
                                 TextInput::make('tema')->label('Tema khutbah')->maxLength(150),
                             ]),
+                        ]),
+                ]),
+
+                Tab::make('Ramadhan')->schema([
+                    Text::make('Selama bulan Ramadhan: hitung mundur memakai "Menuju Imsak" dan "Menuju Berbuka", ada alarm sahur & imsak, dan kartu Ramadhan (tanggal, imsak, berbuka, tarawih) menjadi slide pertama. Bila Imsak disembunyikan (tab Jadwal sholat), kartu & hitung mundur memakai waktu Subuh. Layar redup ditunda selama waktu sahur.')
+                        ->color('neutral'),
+                    Grid::make(3)->schema([
+                        Select::make('ramadhan_mode')->label('Mode Ramadhan')->native(false)->selectablePlaceholder(false)
+                            ->options([
+                                'otomatis' => 'Otomatis (ikut kalender Hijriah layar)',
+                                'nyala' => 'Selalu nyala (mis. untuk mencoba)',
+                                'mati' => 'Mati',
+                            ])
+                            ->helperText('Otomatis mengikuti tanggal Hijriah + koreksi di tab Jadwal; mulai sejak Maghrib akhir Sya\'ban.'),
+                        TextInput::make('ramadhan_sahur_menit')->label('Alarm sahur, sebelum Imsak')
+                            ->suffix('menit')->numeric()->minValue(0)->maxValue(180)->required()
+                            ->helperText('0 = tanpa alarm sahur.'),
+                        Toggle::make('ramadhan_beep_imsak')->label('Bunyi saat masuk Imsak')->inline(false),
+                    ]),
+                    Kolom::duaBahasa('Info tarawih (tampil di kartu Ramadhan)', fn (string $l) => TextInput::make("ramadhan_tarawih.{$l}")
+                        ->maxLength(120)->placeholder($l === 'id' ? "Ba'da Isya · 11 rakaat · Imam: Ustadz ..." : "After Isha · 11 rak'ahs")),
+                ]),
+
+                Tab::make('Laporan Kas')->schema([
+                    Text::make('Laporan kas/infaq tampil sebagai slide di layar TV (semua gaya). Isi rincian lalu nyalakan saklar. Saldo akhir dihitung otomatis: saldo awal + pemasukan − pengeluaran. Di layar, tiap kelompok menampilkan maksimal '.LaporanKas::MAKS_RINCIAN.' baris (sisanya digabung "Lainnya").')
+                        ->color('neutral'),
+                    Grid::make(3)->schema([
+                        Toggle::make('kas_aktif')->label('Tampilkan laporan kas di layar')->inline(false),
+                        TextInput::make('kas_periode')->label('Periode')->maxLength(80)->placeholder('Jumat, 18 Desember 2026'),
+                        TextInput::make('kas_saldo_awal')->label('Saldo awal')->prefix('Rp')->numeric()->required(),
+                    ]),
+                    Kolom::duaBahasa('Judul slide', fn (string $l) => TextInput::make("kas_judul.{$l}")->maxLength(60)),
+                    Grid::make(2)->schema(array_map(
+                        fn (string $kunci, string $judul): Repeater => Repeater::make($kunci)
+                            ->label($judul)
+                            ->addActionLabel('Tambah baris')
+                            ->reorderable()
+                            ->defaultItems(0)
+                            ->table([
+                                TableColumn::make('Keterangan'),
+                                TableColumn::make('Jumlah (Rp)'),
+                            ])
+                            ->schema([
+                                TextInput::make('keterangan')->maxLength(60)->required(),
+                                TextInput::make('jumlah')->numeric()->minValue(0)->required(),
+                            ]),
+                        ['kas_pemasukan', 'kas_pengeluaran'],
+                        ['Pemasukan', 'Pengeluaran'],
+                    )),
+                ]),
+
+                Tab::make('Layar redup')->schema([
+                    Text::make('Layar TV meredup otomatis pada jam-jam berikut (boleh lebih dari satu jadwal, boleh melewati tengah malam, mis. 22:00–03:30). Redup otomatis berhenti 10 menit sebelum adzan, selama adzan/iqamah/sholat/Jumat, dan saat waktu sahur Ramadhan.')
+                        ->color('neutral'),
+                    Repeater::make('redup_jadwal')
+                        ->label('Jadwal layar redup')
+                        ->addActionLabel('Tambah jadwal redup')
+                        ->defaultItems(0)
+                        ->collapsible()
+                        ->columnSpanFull()
+                        ->itemLabel(fn (array $state): ?string => filled($state['mulai'] ?? null) && filled($state['selesai'] ?? null)
+                            ? substr((string) $state['mulai'], 0, 5).' – '.substr((string) $state['selesai'], 0, 5)
+                            : null)
+                        ->schema([
+                            Grid::make(3)->schema([
+                                TimePicker::make('mulai')->label('Mulai')->seconds(false)->required(),
+                                TimePicker::make('selesai')->label('Selesai')->seconds(false)->required()->different('mulai'),
+                                Select::make('tingkat')->label('Tingkat redup')->native(false)->selectablePlaceholder(false)->default(85)
+                                    ->options([
+                                        50 => 'Redup ringan (50%)',
+                                        70 => 'Redup (70%)',
+                                        85 => 'Redup pekat (85%)',
+                                        100 => 'Layar hitam + jam kecil',
+                                    ]),
+                            ]),
+                            CheckboxList::make('hari')->label('Hari (kosongkan = setiap hari)')->columns(7)
+                                ->options(array_combine(range(0, 6), __('situs.jam.hari', [], 'id')))
+                                ->helperText('Untuk jadwal yang melewati tengah malam, hari = hari saat mulai.'),
                         ]),
                 ]),
             ]),

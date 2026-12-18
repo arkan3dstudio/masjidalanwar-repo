@@ -7,6 +7,7 @@
  *   - /uploads/*, /favicon*        → cache dulu sambil diperbarui di latar (logo, latar, poster)
  * Endpoint /jam-digital/versi selalu ke jaringan (dipakai untuk cek sinkron).
  * Permintaan lain (website biasa, admin) tidak disentuh.
+ * Gambar yang tak dipakai lagi & CSS/JS build versi lama dibuang otomatis agar cache tidak membengkak.
  */
 const CACHE = 'jam-digital-v1';
 const BATAS_TUNGGU_MS = 6000;
@@ -48,8 +49,12 @@ self.addEventListener('message', (event) => {
                 }
             }
         }));
+        // Buang gambar yang tidak dipakai lagi dan CSS/JS build versi lama (tiap deploy namanya ber-hash baru).
+        // Font di /build/assets tidak dibuang: tidak ada di daftar halaman dan jarang berubah.
         for (const req of await cache.keys()) {
-            if (new URL(req.url).pathname.startsWith('/uploads/') && !dipakai.has(req.url)) {
+            const path = new URL(req.url).pathname;
+            const buildLama = path.startsWith('/build/assets/') && /\.(css|js)$/.test(path);
+            if ((path.startsWith('/uploads/') || buildLama) && !dipakai.has(req.url)) {
                 await cache.delete(req);
             }
         }

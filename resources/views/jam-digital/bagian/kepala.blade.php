@@ -1,4 +1,4 @@
-{{-- Kepala: logo + nama + subjudul | kalender. $rata: 'antara' (bawaan) | 'tengah' | 'tumpuk' (di dalam panel). --}}
+{{-- Kepala: logo + nama + subjudul | kalender (nama/subjudul boleh menyempit & turun baris agar kalender tidak terdorong keluar). $rata: 'antara' (bawaan) | 'tengah' | 'tumpuk' (di dalam panel). --}}
 @php($rata = $rata ?? 'antara')
 <header @class([
     'relative z-10 flex items-center gap-[2vw] portrait:flex-col portrait:gap-[1.2vh] portrait:text-center',
@@ -6,13 +6,13 @@
     'justify-center gap-[2vw] px-[3vw] pt-[1.4vw] portrait:pt-[2.4vh]' => $rata === 'tengah',
     'flex-col items-start gap-[1.2vw] portrait:items-center' => $rata === 'tumpuk',
 ])>
-    <div class="flex shrink-0 items-center gap-[1.3vw] portrait:flex-col portrait:gap-[1vh]">
+    <div class="flex min-w-0 items-center gap-[1.3vw] portrait:flex-col portrait:gap-[1vh]">
         @if ($logo)
             <span class="flex size-[5.4vw] shrink-0 items-center justify-center rounded-full bg-white p-[0.75vw] shadow-lg ring-1 ring-black/5 portrait:size-[11vw] portrait:p-[1.6vw]">
                 <img src="{{ $logo }}" alt="" class="size-full object-contain">
             </span>
         @endif
-        <div class="leading-tight">
+        <div class="min-w-0 leading-tight">
             <h1 class="text-[2.6vw] font-bold portrait:text-[5.4vw]">{{ $namaMasjid }}</h1>
             @if ($subjudul)
                 <p class="mt-[0.2vw] text-[1.4vw] opacity-70 portrait:text-[3vw]">{{ $subjudul }}</p>
